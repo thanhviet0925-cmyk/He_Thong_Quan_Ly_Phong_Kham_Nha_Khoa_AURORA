@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý dịch vụ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Quản lý dịch vụ nha khoa</h1><p>Sửa giá tham khảo hoặc tạm ngưng dịch vụ. Thời lượng mỗi lượt hẹn dùng để tính khung giờ còn trống.</p></div></div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
+    <dialog id="dlg"><form class="dlg" id="form"><h3 id="dn"></h3>
+      <div><label class="f" for="pr">Giá tham khảo</label><input class="input" id="pr" required></div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" style="flex:1" id="no">Đóng</button><button type="submit" class="btn btn-primary" style="flex:1">Lưu</button></div></form></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="services" data-title="Quản lý dịch vụ"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const byTime = (a, b) => (a.date + hhmm(a.start).padStart(5, '0')).localeCompare(b.date + hhmm(b.start).padStart(5, '0'));
+  let cur = null;
+  function render() {
+    $('tbl').innerHTML = '<thead><tr><th>Mã</th><th>Dịch vụ</th><th>Nhóm</th><th>Phút / lượt</th><th>Giá tham khảo</th><th>Điều trị</th><th>Bác sĩ</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + SERVICES.map((s) => `<tr style="${s.active === false ? 'opacity:.55' : ''}">
+    <td><b>${s.code}</b></td><td>${s.name}</td><td>${s.spec}</td><td>${s.min}</td><td>${s.price}</td><td>${s.dur}</td><td>${DOCTORS.filter((d) => d.svcCodes.includes(s.code)).length}</td>
+    <td><span class="badge ${s.active === false ? 'badge-bad' : 'badge-ok'}">${s.active === false ? 'Tạm ngưng' : 'Đang cung cấp'}</span></td>
+    <td style="white-space:nowrap"><button class="btn btn-soft" data-e="${s.code}">Sửa giá</button> <button class="btn ${s.active === false ? 'btn-ok' : 'btn-danger'}" data-t="${s.code}">${s.active === false ? 'Kích hoạt' : 'Tạm ngưng'}</button></td></tr>`).join('') + '</tbody>';
+    $('tbl').querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { const s = SERVICE_BY_CODE[b.dataset.t]; Catalog.patch('services', s.code, { active: s.active === false }); render(); });
+    $('tbl').querySelectorAll('[data-e]').forEach((b) => b.onclick = () => { cur = SERVICE_BY_CODE[b.dataset.e]; $('dn').textContent = cur.code + ' · ' + cur.name; $('pr').value = cur.price; $('dlg').showModal(); });
+  }
+  $('no').onclick = () => $('dlg').close();
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); Catalog.patch('services', cur.code, { price: $('pr').value.trim() }); $('dlg').close(); render(); });
+  render();
+</script>
+</body>
+</html>

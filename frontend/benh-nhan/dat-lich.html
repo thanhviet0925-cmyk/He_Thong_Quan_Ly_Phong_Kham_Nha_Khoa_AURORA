@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đặt lịch khám - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div>
+      <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Đặt lịch khám</div>
+      <div class="page-title"><div><h1>Đặt lịch khám</h1><p>Chọn dịch vụ, bác sĩ và giờ còn trống. Lịch được xác nhận ngay khi đặt thành công.</p></div></div>
+    </div>
+    <div class="two-col">
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <section class="panel"><div class="step-head"><span class="step-no">1</span><h3>Chọn dịch vụ<small>Thời lượng mỗi lượt hẹn khác nhau tùy dịch vụ</small></h3></div>
+          <div class="pick-grid" id="svcPick"></div></section>
+        <section class="panel"><div class="step-head"><span class="step-no">2</span><h3>Chọn bác sĩ<small id="docHint">Chọn dịch vụ để xem bác sĩ phụ trách</small></h3></div>
+          <div class="pick-grid" id="docPick"></div></section>
+        <section class="panel"><div class="step-head"><span class="step-no">3</span><h3>Chọn ngày và giờ<small>Chỉ hiện giờ trong ca làm việc của bác sĩ đã chọn</small></h3></div>
+          <div style="max-width:260px;margin-bottom:14px"><label class="f" for="date">Ngày khám</label><input class="input" type="date" id="date"></div>
+          <div id="slotArea"><div class="empty">Hãy chọn dịch vụ và bác sĩ trước.</div></div></section>
+        <section class="panel"><div class="step-head"><span class="step-no">4</span><h3>Triệu chứng, lưu ý<small>Không bắt buộc</small></h3></div>
+          <textarea class="input" id="note" placeholder="Ví dụ: ê buốt răng hàm dưới khi uống lạnh, có tiền sử dị ứng thuốc tê..."></textarea></section>
+      </div>
+      <aside class="panel sum">
+        <h3>Phiếu đặt khám</h3>
+        <dl>
+          <div><dt>Dịch vụ</dt><dd id="sSvc">Chưa chọn</dd></div>
+          <div><dt>Bác sĩ</dt><dd id="sDoc">Chưa chọn</dd></div>
+          <div><dt>Thời gian</dt><dd id="sTime">Chưa chọn</dd></div>
+          <div><dt>Giá tham khảo</dt><dd id="sPrice">-</dd></div>
+          <div><dt>Địa điểm</dt><dd id="sAddr">-</dd></div>
+        </dl>
+        <div class="alert err" id="err" hidden style="margin-top:14px"></div>
+        <button type="button" class="btn btn-primary" id="submit" style="width:100%;margin-top:16px;min-height:52px">Xác nhận đặt lịch</button>
+      </aside>
+    </div>
+
+    <dialog id="okDlg"><div class="dlg">
+      <div class="icon-tile" style="width:56px;height:56px;margin:0 auto"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
+      <h3 style="text-align:center">Đặt lịch thành công</h3>
+      <ul class="row-list" id="okInfo"></ul>
+      <a class="btn btn-primary" href="lich-hen.html">Xem lịch hẹn của tôi</a>
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('okDlg').close();location.reload()">Đặt thêm lịch</button>
+    </div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="book" data-title="Đặt lịch khám"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const st = { svc: SERVICE_BY_CODE[params.get('service')] || null, doc: DOCTORS.find((d) => d.id === params.get('doctor')) || null, date: addDays(0), start: null };
+  if (st.date < iso(new Date())) st.date = iso(new Date());
+  $('date').min = iso(new Date()); $('date').value = st.date;
+  if (st.doc && st.svc) { st.date = Store.nextAvailable(st.doc.name, st.date, st.svc.min); $('date').value = st.date; }
+
+  function drawSvc() {
+    $('svcPick').innerHTML = activeServices().map((s) => `<button type="button" class="pick ${st.svc && st.svc.code === s.code ? 'on' : ''}" data-c="${s.code}"><b>${s.name}</b><small>${s.min} phút / lượt · ${s.price}</small></button>`).join('');
+    $('svcPick').querySelectorAll('.pick').forEach((b) => b.onclick = () => {
+      st.svc = SERVICE_BY_CODE[b.dataset.c]; if (st.doc && !st.doc.svcCodes.includes(st.svc.code)) st.doc = null; if (st.doc) { st.date = Store.nextAvailable(st.doc.name, st.date, st.svc ? st.svc.min : 15); $('date').value = st.date; } st.start = null; drawAll();
+    });
+  }
+  function drawDoc() {
+    if (!st.svc) { $('docPick').innerHTML = ''; $('docHint').textContent = 'Chọn dịch vụ để xem bác sĩ phụ trách'; return; }
+    const list = activeDoctors().filter((d) => d.svcCodes.includes(st.svc.code));
+    $('docHint').textContent = list.length + ' bác sĩ đảm nhận dịch vụ này';
+    $('docPick').innerHTML = list.map((d) => `<button type="button" class="pick ${st.doc && st.doc.id === d.id ? 'on' : ''}" data-id="${d.id}">
+      <span class="row">${d.photo ? `<img src="../assets/img/${d.photo}" alt="">` : ''}<span><b>${d.name}</b><br><small>${d.major}</small></span></span></button>`).join('');
+    $('docPick').querySelectorAll('.pick').forEach((b) => b.onclick = () => { st.doc = DOCTORS.find((d) => d.id === b.dataset.id); st.date = Store.nextAvailable(st.doc.name, st.date, st.svc ? st.svc.min : 15); $('date').value = st.date; st.start = null; drawAll(); });
+  }
+  function drawSlots() {
+    if (!st.svc || !st.doc) { $('slotArea').innerHTML = '<div class="empty">Hãy chọn dịch vụ và bác sĩ trước.</div>'; return; }
+    const sl = Store.slots(st.doc.name, st.date, st.svc.min);
+    if (!sl.length) { $('slotArea').innerHTML = '<div class="empty">' + st.doc.name + ' không làm việc ngày này.<br>Lịch làm việc: <b>' + Sched.workDays(st.doc).join(', ') + '</b>. Vui lòng chọn ngày khác.</div>'; return; }
+    const grp = (k, label) => { const a = sl.filter((x) => x.session === k); return a.length ? `<div style="font-weight:700;margin:6px 0 8px">${label}</div><div class="slots">${a.map((x) =>
+      `<button type="button" class="slot ${st.start === x.start ? 'on' : ''}" data-s="${x.start}" ${x.free ? '' : 'disabled title="Bác sĩ đã có lịch trong khoảng này"'}>${hhmm(x.start)} - ${hhmm(x.end)}</button>`).join('')}</div>` : ''; };
+    $('slotArea').innerHTML = `<p style="margin:0 0 8px;font-size:13.5px;color:#55638a">Mỗi lượt khám kéo dài ${st.svc.min} phút, mỗi khung ghi rõ giờ bắt đầu - giờ kết thúc. Khung bị gạch là khoảng bác sĩ đã có lịch hoặc đã qua giờ.</p>` + grp('sang', 'Buổi sáng (07:00 - 11:30)') + grp('chieu', 'Buổi chiều (13:00 - 17:30)');
+    $('slotArea').querySelectorAll('.slot:not(:disabled)').forEach((b) => b.onclick = () => { st.start = +b.dataset.s; drawAll(); });
+  }
+  function drawSum() {
+    $('sSvc').textContent = st.svc ? st.svc.name + ' (' + st.svc.min + ' phút)' : 'Chưa chọn';
+    $('sDoc').textContent = st.doc ? st.doc.name : 'Chưa chọn';
+    $('sTime').textContent = st.start !== null ? hhmm(st.start) + ' - ' + hhmm(st.start + st.svc.min) + ' · ' + dateVN(st.date) : 'Chưa chọn';
+    $('sAddr').textContent = CLINIC.address;
+    $('sPrice').textContent = st.svc ? st.svc.price : '-';
+  }
+  function drawAll() { drawSvc(); drawDoc(); drawSlots(); drawSum(); $('err').hidden = true; }
+  $('date').addEventListener('change', (e) => { st.date = e.target.value; st.start = null; drawAll(); });
+
+  $('submit').addEventListener('click', () => {
+    const fail = (m) => { $('err').textContent = m; $('err').hidden = false; };
+    if (!st.svc) return fail('Vui lòng chọn dịch vụ.');
+    if (!st.doc) return fail('Vui lòng chọn bác sĩ.');
+    if (st.start === null) return fail('Vui lòng chọn giờ khám còn trống.');
+    const me = Store.me();
+    const r = Store.book({ patient: me.name, phone: Patients.raw(me.name).phone || '',
+      doctor: st.doc.name, svc: st.svc.code, svcName: st.svc.name, date: st.date, start: st.start, end: st.start + st.svc.min,
+      status: STATUS.OK, reason: '', note: $('note').value.trim(), source: 'online', created: iso(new Date()) });
+    if (!r.ok) { fail(r.error); drawAll(); $('err').textContent = r.error; $('err').hidden = false; return; }
+    $('okInfo').innerHTML = [['Mã lịch hẹn', r.appt.id], ['Dịch vụ', st.svc.name], ['Bác sĩ', st.doc.name], ['Thời gian', hhmm(st.start) + ' - ' + hhmm(st.start + st.svc.min) + ' · ' + dateVN(st.date)]].map((x) => `<li><span>${x[0]}</span><b>${x[1]}</b></li>`).join('');
+    $('okDlg').showModal();
+  });
+  drawAll();
+</script>
+</body>
+</html>

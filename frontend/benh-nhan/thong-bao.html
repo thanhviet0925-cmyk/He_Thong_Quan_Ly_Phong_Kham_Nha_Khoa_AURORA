@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thông báo - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <style>
+      .nt-list{display:flex;flex-direction:column;gap:12px}
+      .nt{display:flex;align-items:center;gap:16px;width:100%;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer;padding:16px 20px;border-radius:16px;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow);backdrop-filter:blur(12px);transition:transform .2s}
+      .nt:hover{transform:translateY(-2px)}
+      .nt.unread{background:#e3eeff;border-color:rgba(47,107,217,.35)}
+      .nt-ic{flex:0 0 48px;width:48px;height:48px;border-radius:14px;color:#fff;display:flex;align-items:center;justify-content:center}
+      .nt-body{flex:1;min-width:0}.nt-body b{display:block;font-size:16px}.nt-body span{display:block;margin-top:2px;font-size:14px;color:var(--muted);line-height:1.55}
+      .nt-ago{flex:0 0 auto;font-size:13px;color:var(--muted);white-space:nowrap}
+      .nt-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:#2f6bd9;box-shadow:0 0 0 4px rgba(47,107,217,.18)}
+      .nt:not(.unread) .nt-dot{visibility:hidden}
+      @media(max-width:600px){.nt{flex-wrap:wrap}.nt-ago{flex:1 1 100%;padding-left:64px}}
+    </style>
+    <div>
+      <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Thông báo</div>
+      <div class="page-title"><div><h1>Thông báo</h1><p id="sub"></p></div></div>
+    </div>
+    <section class="nt-list" id="list"></section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="notif" data-title="Thông báo"></script>
+<script>
+  const me = Store.me();
+  const ICON = { cal: ICONS.cal, check: ICONS.check, x: ICONS.x, clock: ICONS.clock, chat: ICONS.chat, record: ICONS.record, bell: ICONS.bell };
+  const GRAD = { check: 'linear-gradient(135deg,#2bc4a8,#0a8f86)', record: 'linear-gradient(135deg,#2bc4a8,#0a8f86)', x: 'linear-gradient(135deg,#4a6fd0,#14215f)',
+    clock: 'linear-gradient(135deg,#a78bfa,#6d4fe0)', chat: 'linear-gradient(135deg,#a78bfa,#6d4fe0)', bell: 'linear-gradient(135deg,#7b8cf2,#2f6bd9)', cal: 'linear-gradient(135deg,#7b8cf2,#2f6bd9)' };
+  const ago = (t) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'Vừa xong'; if (m < 60) return m + ' phút trước';
+    const h = Math.round(m / 60); if (h < 24) return h + ' giờ trước';
+    const d = Math.round(h / 24); return d === 1 ? 'Hôm qua' : d + ' ngày trước';
+  };
+  let items = [];
+  function render() {
+    items = Notif.forPatient(me.name);
+    const n = items.filter((i) => !i.read).length;
+    document.getElementById('sub').textContent = n ? 'Bạn có ' + n + ' thông báo chưa đọc.' : 'Bạn đã đọc hết thông báo.';
+        document.getElementById('list').innerHTML = items.map((i, k) => `
+      <button type="button" class="nt ${i.read ? '' : 'unread'}" data-k="${k}">
+        <span class="nt-ic" style="background:${GRAD[i.icon] || GRAD.bell}">${svg(ICON[i.icon] || ICONS.bell, 22)}</span>
+        <span class="nt-body"><b>${i.title}</b><span>${i.text}</span></span>
+        <span class="nt-ago">${ago(i.ts)}</span><span class="nt-dot" aria-label="Chưa đọc"></span></button>`).join('')
+      || '<div class="glass empty">Chưa có thông báo nào.</div>';
+    document.querySelectorAll('.nt').forEach((b) => b.onclick = () => { const i = items[+b.dataset.k]; Notif.markRead([i.id]); location.href = i.href; });
+  }
+  render();
+</script>
+</body>
+</html>

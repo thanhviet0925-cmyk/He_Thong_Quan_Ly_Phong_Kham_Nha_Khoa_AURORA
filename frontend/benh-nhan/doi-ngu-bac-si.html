@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đội ngũ bác sĩ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <!-- Danh sách bác sĩ -->
+    <section id="listView" style="display:flex;flex-direction:column;gap:18px">
+      <div>
+        <h2 style="font-size:22px;font-weight:700">Đội ngũ bác sĩ</h2>
+        <div style="font-size:14px;color:#55638a">Bấm vào bác sĩ để xem thông tin chi tiết.</div>
+      </div>
+      <div class="grid doc-grid" id="doctorGrid"></div>
+    </section>
+
+    <!-- Chi tiết 1 bác sĩ (hiện khi URL có #BS01, #BS02 ...) -->
+    <section id="detailView" style="display:none;flex-direction:column;gap:18px">
+      <div><button type="button" class="back-btn" id="backBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        Tất cả bác sĩ</button></div>
+      <div class="detail" id="detailBody"></div>
+    </section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-active="doctors" data-title="Đội ngũ bác sĩ"></script>
+<script>
+  const listView = document.getElementById('listView');
+  const detailView = document.getElementById('detailView');
+
+  const photoOf = (d, cls) => d.photo
+    ? `<img src="../assets/img/${d.photo}" alt="${d.name}">`
+    : `<div class="doc-initials" style="background:${d.grad}">${d.initials}</div>`;
+
+  // ----- Danh sách
+  document.getElementById('doctorGrid').innerHTML = activeDoctors().map((d) => `
+    <a class="doc-card lift" href="#${d.id}">
+      ${d.photo
+        ? `<span class="doc-photo"><img src="../assets/img/${d.photo}" alt="${d.name}"></span>`
+        : `<span class="doc-initials" style="background:${d.grad}">${d.initials}</span>`}
+      <span class="doc-body">
+        <span class="doc-name">${d.name}</span>
+        <span class="doc-major">${d.major}</span>
+        <span><span class="badge badge-blue">${d.years} năm kinh nghiệm</span></span>
+        <span class="doc-intro">${d.introShort}</span>
+        <span class="doc-days">${d.days.map((x) => `<span class="chip">${x}</span>`).join('')}</span>
+        <span class="doc-more">Xem thông tin
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+      </span>
+    </a>`).join('');
+
+  // ----- Chi tiết
+  function renderDetail(d) {
+    document.getElementById('detailBody').innerHTML = `
+      <div class="detail-side">
+        ${d.photo ? `<img src="../assets/img/${d.photo}" alt="${d.name}">` : `<div class="doc-initials" style="background:${d.grad}">${d.initials}</div>`}
+        <div class="info">
+          <span class="badge badge-ok" style="align-self:flex-start">Đang nhận lịch</span>
+          <div style="font-weight:800;font-size:22px;line-height:1.2">${d.name}</div>
+          <div style="font-weight:600;color:#2f6bd9">${d.major}</div>
+          <div style="font-size:14px;font-weight:600;color:#2556b8">${d.years} năm kinh nghiệm · ${d.services.length} dịch vụ đảm nhận</div>
+          <a class="btn btn-primary" style="margin-top:8px;min-height:50px" href="dat-lich.html?doctor=${d.id}">Đặt lịch với bác sĩ</a>
+        </div>
+      </div>
+      <div class="detail-main">
+        <div class="panel">
+          <h3>Giới thiệu và kinh nghiệm</h3>
+          <p>${d.intro}</p>
+          <div class="kv">
+            <div style="background:#ece9fd"><small>Mã bác sĩ</small><b>${d.id}</b></div>
+            <div style="background:#e0e8fb"><small>Chuyên môn</small><b>${d.major}</b></div>
+            <div style="background:#ece9fd"><small>Giới tính · tuổi</small><b>${d.genderAge}</b></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Dịch vụ thực hiện</h3>
+          <ul class="row-list">${d.services.map((s) => `<li><span><b>${s.code}</b> · ${s.name}</span><span style="color:#55638a">${s.min} phút</span></li>`).join('')}</ul>
+        </div>
+        <div class="panel">
+          <h3>Lịch làm việc</h3>
+          <ul class="row-list">${d.schedule.map((x) => `<li><b>${x.day}</b><span style="color:#55638a">${x.shift}</span></li>`).join('')}</ul>
+        </div>
+      </div>`;
+  }
+
+  // ----- Chuyển giữa danh sách và chi tiết theo #hash
+  function route() {
+    const d = DOCTORS.find((x) => '#' + x.id === location.hash);
+    if (d) { renderDetail(d); listView.style.display = 'none'; detailView.style.display = 'flex'; window.scrollTo(0, 0); }
+    else { detailView.style.display = 'none'; listView.style.display = 'flex'; }
+  }
+  document.getElementById('backBtn').addEventListener('click', () => { location.hash = ''; });
+  window.addEventListener('hashchange', route);
+  route();
+</script>
+</body>
+</html>

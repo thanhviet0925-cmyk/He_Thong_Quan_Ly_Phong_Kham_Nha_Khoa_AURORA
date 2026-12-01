@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch khám hôm nay - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .trow{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;padding:16px 20px;border-radius:16px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border:1px solid #fff;box-shadow:var(--shadow)}
+  .trow.cur{border:2px solid var(--primary)}.trow.fin{opacity:.82}
+  .trow .tt{flex:0 0 118px;font-size:19px;font-weight:800;color:var(--primary);line-height:1.2}.trow .tt small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}.trow .pi{flex:1;min-width:180px}
+  .trow .pi b{display:block;font-size:17px}.trow .pi span{font-size:14px;color:var(--muted)}.trow .pi em{display:block;margin-top:4px;font-style:normal;font-size:13.5px;color:var(--ink)}
+  .trow .ac{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+    <div class="page-title"><div><h1>Lịch khám hôm nay</h1><p id="dt"></p></div></div>
+    <div class="tabs" id="tabs"></div>
+    <div style="display:flex;flex-direction:column;gap:12px" id="list"></div>
+    <dialog id="dlg"><div class="dlg"><h3 id="dTitle">Ghi kết quả khám</h3><p style="margin:0;color:#55638a" id="dInfo"></p>
+      <div><label class="f" for="diag">Kết quả chẩn đoán</label><textarea class="input" id="diag" placeholder="Ví dụ: Sâu răng số 36 mức độ 1"></textarea></div>
+      <div><label class="f" for="treat">Điều trị đã thực hiện</label><textarea class="input" id="treat" placeholder="Ví dụ: Trám composite"></textarea></div>
+      <div><label class="f" for="adv">Dặn dò bệnh nhân</label><textarea class="input" id="adv" placeholder="Ví dụ: Tránh nhai đồ cứng 24 giờ. Tái khám sau 6 tháng."></textarea></div>
+      <div><label class="f" for="rev">Hẹn tái khám</label><input class="input" id="rev" placeholder="Ví dụ: Sau 6 tháng"></div>
+      <div><label class="f" for="fee">Chi phí khám (đ)</label><input class="input" id="fee" type="number" min="0" step="1000" inputmode="numeric"><small id="feeHint" style="color:#55638a"></small></div>
+      <div class="alert err" id="dErr" hidden>Vui lòng nhập kết quả chẩn đoán.</div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" style="flex:1" id="no">Đóng</button><button type="button" class="btn btn-primary" style="flex:1" id="yes">Lưu kết quả</button></div></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="today" data-title="Lịch khám hôm nay"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  let cur = null, afterSave = () => {};
+  function openDone(id, cb) {
+    cur = id; afterSave = cb; const a = Store.all().find((x) => x.id === id);
+    $('dTitle').textContent = a.status === STATUS.DONE ? 'Sửa kết quả khám' : 'Hoàn thành khám và nhập chẩn đoán';
+    $('dInfo').textContent = a.patient + ' · ' + a.svcName + ' · ' + hhmm(a.start) + ' ' + dateVN(a.date);
+    $('diag').value = a.diagnosis || ''; $('treat').value = a.treatment || a.svcName; $('adv').value = a.advice || ''; $('rev').value = a.revisit || ''; $('fee').value = a.fee != null ? a.fee : Store.feeOf(a.svc); $('feeHint').textContent = 'Giá tham khảo: ' + (SERVICE_BY_CODE[a.svc] || {}).price + '. Bệnh nhân thanh toán tại quầy thu ngân.'; $('dErr').hidden = true; $('dlg').showModal();
+  }
+  $('no').onclick = () => $('dlg').close();
+  $('yes').onclick = () => {
+    if (!$('diag').value.trim()) { $('dErr').hidden = false; return; }
+    Store.update(cur, { status: STATUS.DONE, diagnosis: $('diag').value.trim(), treatment: $('treat').value.trim(), advice: $('adv').value.trim(), revisit: $('rev').value.trim(), fee: Math.max(0, parseInt($('fee').value, 10) || 0), paid: !!(Store.all().find((x) => x.id === cur) || {}).paid });
+    $('dlg').close(); afterSave();
+  };
+  const today = iso(new Date());
+  $('dt').textContent = dateVN(today) + '. Bấm "Lượt khám" khi bệnh nhân vào ghế, sau đó "Hoàn thành khám" để nhập chẩn đoán và chi phí.';
+  let tab = 'all';
+  const TABS = [['all', 'Tất cả', () => true], ['wait', 'Chờ khám', (a) => a.status !== STATUS.DONE && !a.startedAt], ['doing', 'Đang khám', (a) => a.status !== STATUS.DONE && a.startedAt], ['done', 'Đã khám', (a) => a.status === STATUS.DONE]];
+  function render() {
+    const day = mine().filter((a) => a.date === today && [STATUS.OK, STATUS.PENDING, STATUS.CANCEL_WAIT, STATUS.DONE].includes(a.status)).sort(byTime);
+    $('tabs').innerHTML = TABS.map((t) => `<button type="button" class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]} (${day.filter(t[2]).length})</button>`).join('');
+    $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
+    const l = day.filter(TABS.find((t) => t[0] === tab)[2]);
+    $('list').innerHTML = l.map((a) => { const ph = phase(a), done = a.status === STATUS.DONE; return `<div class="trow ${a.startedAt && !done ? 'cur' : ''} ${done ? 'fin' : ''}"><div class="tt">${hhmm(a.start)}<small>đến ${hhmm(a.end)}</small></div>
+      <div class="pi"><b>${a.patient}</b><span>${a.svcName}${a.note ? ' · ' + a.note : ''}</span>${a.diagnosis ? `<em>Chẩn đoán: <b style="display:inline;font-size:inherit">${a.diagnosis}</b></em>` : ''}</div>
+      <span class="badge ${ph.c}">${ph.t}</span>
+      <div class="ac"><a class="btn btn-soft" href="ho-so.html?id=${a.id}">Hồ sơ</a>${actions(a)}</div></div>`; }).join('') ||
+      '<div class="glass empty" style="padding:32px">Không có lịch khám ở mục này. <a class="btn btn-soft" style="margin-left:8px" href="lich-kham.html">Xem danh sách lịch hẹn</a></div>';
+    bindActions($('list'), render);
+  }
+  render();
+</script>
+</body>
+</html>

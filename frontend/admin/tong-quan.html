@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổng quan quản trị - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Tổng quan</h1><p>Tình hình đặt lịch của phòng khám hôm nay.</p></div><a class="btn btn-primary" href="bao-cao.html">Xem báo cáo thống kê</a></div>
+    <section class="stat-grid" id="stats"></section>
+    <section class="two-col" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel"><h3>Cần xử lý</h3><div id="todo" style="display:flex;flex-direction:column;gap:10px"></div></div>
+      <div class="panel"><h3>Lịch hẹn theo dịch vụ</h3><div class="bars" id="bars"></div></div>
+    </section>
+    <section><div class="section-head"><h2>Lịch hẹn mới nhất</h2><a class="btn btn-soft" href="lich-hen.html">Quản lý lịch hẹn</a></div><div class="tbl-wrap"><table class="tbl" id="tbl"></table></div></section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="home" data-title="Tổng quan"></script>
+<script>
+  try { const f = sessionStorage.getItem('flash'); if (f) { sessionStorage.removeItem('flash'); const d = document.createElement('div'); d.className = 'alert err'; d.textContent = f; document.querySelector('main').prepend(d); } } catch (e) {}
+</script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const byTime = (a, b) => (a.date + hhmm(a.start).padStart(5, '0')).localeCompare(b.date + hhmm(b.start).padStart(5, '0'));
+  const all = Store.all(), today = iso(new Date());
+  const n = (f) => all.filter(f).length;
+  $('stats').innerHTML = [['Lịch hẹn hôm nay', n((a) => a.date === today && HOLD.includes(a.status)), 'đang giữ chỗ'], ['Đơn nghỉ chờ duyệt', Leave.all().filter((x) => x.status === LEAVE.WAIT).length, 'của bác sĩ'],
+    ['Yêu cầu hủy', n((a) => a.status === STATUS.CANCEL_WAIT), 'chờ duyệt'], ['Bệnh nhân', new Set(all.map((a) => a.patient)).size, 'đang quản lý'], ['Bác sĩ', activeDoctors().length, 'đang hoạt động'], ['Chat chờ phản hồi', Object.values(Chat.all()).filter((c) => c.unread).length, 'cuộc trò chuyện']]
+    .map((s) => `<div class="glass stat"><small>${s[0]}</small><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+  const pend = Leave.all().filter((x) => x.status === LEAVE.WAIT), unpaid = all.filter((a) => a.status === STATUS.DONE && a.fee && !a.paid), canc = all.filter((a) => a.status === STATUS.CANCEL_WAIT);
+  $('todo').innerHTML = [...canc.map((a) => `<div class="alert" style="background:#fff1d6;color:#8a5a00">Yêu cầu hủy ${a.id}: ${a.patient} - lý do "${a.reason}"</div>`),
+    ...pend.map((x) => `<div class="alert" style="background:#e4ecfd;color:#2556b8">Đơn ${x.type.toLowerCase()} ${x.id}: ${x.doctor} · ${dateVN(x.date)}</div>`),
+    ...Object.entries(Chat.all()).filter(([, c]) => c.unread).map(([n, c]) => `<a class="alert" href="chat-box.html" style="display:block;background:#ece9fd;color:#4a35b0;text-decoration:none">Chat chờ nhân viên trả lời: <b>${n}</b> - "${(c.msgs.filter((m) => m.from === 'patient').slice(-1)[0] || { text: '' }).text.slice(0, 60)}"</a>`),
+    ...unpaid.map((a) => `<div class="alert" style="background:#ece9fd;color:#4a35b0">Chưa thu tiền ${a.id}: ${a.patient} · ${money(a.fee)}</div>`)].join('') || '<div class="empty">Không có việc cần xử lý.</div>';
+  $('todo').insertAdjacentHTML('beforeend', '<a class="btn btn-soft" href="lich-hen.html" style="align-self:flex-start">Quản lý lịch hẹn</a>');
+  const cnt = {}; all.filter((a) => HOLD.includes(a.status) || a.status === STATUS.DONE).forEach((a) => { cnt[a.svcName] = (cnt[a.svcName] || 0) + 1; });
+  const best = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6), mx = best[0] ? best[0][1] : 1;
+  $('bars').innerHTML = best.map(([k, v]) => `<div class="bar-row" style="grid-template-columns:200px 1fr 30px"><span>${clip(k, 30)}</span><div class="track"><div class="fill" style="width:${v / mx * 100}%"></div></div><b>${v}</b></div>`).join('');
+  $('tbl').innerHTML = '<thead><tr><th>Mã</th><th>Bệnh nhân</th><th>Dịch vụ</th><th>Bác sĩ</th><th>Thời gian</th><th>Trạng thái</th></tr></thead><tbody>' +
+    all.slice().sort((a, b) => b.id.localeCompare(a.id)).slice(0, 6).map((a) => `<tr><td><b>${a.id}</b></td><td>${a.patient}</td><td>${clip(a.svcName, 34)}</td><td>${a.doctor}</td><td>${timeRange(a)} · ${dateVN(a.date)}</td><td><span class="badge ${badgeOf(a.status)}">${a.status}</span>${HOLD.includes(a.status) && a.date >= iso(new Date()) && !Store.fitsShift(a.doctor, a.date, a.start, a.end) ? '<span class="badge badge-bad" style="margin-top:4px">Cần đổi lịch (bác sĩ nghỉ)</span>' : ''}</td></tr>`).join('') + '</tbody>';
+</script>
+</body>
+</html>

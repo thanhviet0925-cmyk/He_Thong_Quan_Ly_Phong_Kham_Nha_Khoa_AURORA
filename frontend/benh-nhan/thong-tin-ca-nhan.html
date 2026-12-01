@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thông tin cá nhân - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div>
+      <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Thông tin cá nhân</div>
+      <div class="page-title"><div><h1>Thông tin cá nhân</h1><p>Cập nhật hồ sơ để phòng khám liên hệ và chuẩn bị tốt hơn trước buổi khám. Mã bệnh nhân của bạn: <b id="bnCode">-</b></p></div></div>
+    </div>
+    <form class="panel" id="f" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px" autocomplete="off">
+      <div><label class="f" for="name">Họ và tên</label><input class="input" id="name" required></div>
+      <div><label class="f" for="dob">Ngày sinh</label><input class="input" id="dob" type="date"></div>
+      <div><label class="f" for="gender">Giới tính</label><select class="input" id="gender"><option>Nữ</option><option>Nam</option><option>Khác</option></select></div>
+      <div><label class="f" for="phone">Số điện thoại</label><input class="input" id="phone" inputmode="tel"></div>
+      <div><label class="f" for="email">Email</label><input class="input" id="email" type="email"></div>
+      <div><label class="f" for="blood">Nhóm máu</label><select class="input" id="blood"><option value="">Chưa biết</option><option>A</option><option>B</option><option>AB</option><option>O</option></select></div>
+      <div style="grid-column:1/-1"><label class="f" for="addr">Địa chỉ</label><input class="input" id="addr"></div>
+      <div style="grid-column:1/-1"><label class="f" for="allergy">Dị ứng / tiền sử bệnh</label><textarea class="input" id="allergy" placeholder="Ví dụ: dị ứng thuốc tê, tiểu đường..."></textarea></div>
+      <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center"><button class="btn btn-primary" type="submit">Lưu thay đổi</button><div class="alert ok" id="saved" hidden>Đã lưu thông tin.</div></div>
+    </form>
+    <form class="panel" id="pw" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px" autocomplete="off">
+      <h3 style="grid-column:1/-1;margin:0">Đổi mật khẩu</h3>
+      <div><label class="f" for="p1">Mật khẩu hiện tại</label><input class="input" id="p1" type="password"></div>
+      <div><label class="f" for="p2">Mật khẩu mới</label><input class="input" id="p2" type="password" minlength="6"></div>
+      <div style="grid-column:1/-1"><button class="btn btn-ghost" type="submit">Cập nhật mật khẩu</button> <span class="alert ok" id="pwOk" hidden>Bản demo: mật khẩu thật sẽ được đổi ở máy chủ (đã băm bcrypt).</span></div>
+    </form>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="profile" data-title="Thông tin cá nhân"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const me = Store.me();
+  const p = Patients.raw(me.name);
+  const F = ['name', 'dob', 'gender', 'phone', 'email', 'blood', 'addr', 'allergy'];
+  F.forEach((k) => { $(k).value = p[k] !== undefined ? p[k] : ''; });
+  $('bnCode').textContent = p.code || '-';
+  $('email').readOnly = true;       // email là tên đăng nhập, không đổi ở đây
+  $('f').addEventListener('submit', (e) => {
+    e.preventDefault(); const o = {}; F.forEach((k) => { o[k] = $(k).value; });
+    const r = Patients.save(o); if (!r.ok) return;     // lỗi đã được báo cho người dùng
+    const u = Store.me() || {}; u.name = r.data.name; sessionStorage.setItem('user', JSON.stringify(u));
+    $('saved').hidden = false; setTimeout(() => { $('saved').hidden = true; }, 2500);
+  });
+  $('pw').addEventListener('submit', (e) => { e.preventDefault(); $('pwOk').hidden = false; });
+</script>
+</body>
+</html>

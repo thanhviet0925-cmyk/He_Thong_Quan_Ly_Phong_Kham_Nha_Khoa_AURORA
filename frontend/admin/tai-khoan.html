@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý tài khoản - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Quản lý tài khoản</h1><p>Khóa, mở khóa, đặt lại mật khẩu và tạo tài khoản mới. Đăng nhập kiểm tra theo danh sách này.</p></div><button type="button" class="btn btn-primary" id="addBtn">+ Thêm tài khoản</button></div>
+    <section class="glass" style="padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div class="tabs" id="tabs"></div><input class="input" id="q" type="search" placeholder="Tìm tên hoặc email..." style="max-width:280px" aria-label="Tìm tài khoản"></section>
+    <div class="alert ok" id="msg" hidden></div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
+    <dialog id="dlg"><form class="dlg" id="form" autocomplete="off"><h3>Thêm tài khoản</h3>
+      <div><label class="f" for="role">Vai trò</label><select class="input" id="role"><option value="patient">Bệnh nhân</option><option value="doctor">Bác sĩ</option><option value="admin">Quản trị</option></select></div>
+      <div id="docWrap" hidden><label class="f" for="docSel">Bác sĩ</label><select class="input" id="docSel"></select></div>
+      <div id="nameWrap"><label class="f" for="nm">Họ và tên</label><input class="input" id="nm"></div>
+      <div><label class="f" for="em">Email</label><input class="input" id="em" type="email" required></div>
+      <div><label class="f" for="pw">Mật khẩu (tối thiểu 6 ký tự)</label><input class="input" id="pw" type="text" minlength="6" required value="123456"></div>
+      <div class="alert err" id="err" hidden></div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" style="flex:1" id="no">Đóng</button><button type="submit" class="btn btn-primary" style="flex:1">Tạo tài khoản</button></div></form></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="accounts" data-title="Quản lý tài khoản"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  let tab = 'all', q = '';
+  const ROLE = { patient: 'Bệnh nhân', doctor: 'Bác sĩ', admin: 'Quản trị' };
+  const me = Store.me() || {};
+  const say = (t) => { $('msg').textContent = t; $('msg').hidden = false; setTimeout(() => { $('msg').hidden = true; }, 3000); };
+  function render() {
+    const all = Accounts.all();
+    $('tabs').innerHTML = [['all', 'Tất cả'], ['patient', 'Bệnh nhân'], ['doctor', 'Bác sĩ'], ['admin', 'Quản trị']].map(([k, l]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-t="${k}">${l} (${all.filter((a) => k === 'all' || a.role === k).length})</button>`).join('');
+    $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
+    const list = all.filter((a) => (tab === 'all' || a.role === tab) && (a.name + a.email).toLowerCase().includes(q));
+    $('tbl').innerHTML = '<thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + list.map((a) => `<tr><td><b>${a.name}</b></td><td>${a.email}</td><td><span class="badge badge-blue">${ROLE[a.role]}</span></td>
+      <td><span class="badge ${a.locked ? 'badge-bad' : 'badge-ok'}">${a.locked ? 'Đã khóa' : 'Hoạt động'}</span></td>
+      <td style="white-space:nowrap"><button class="btn btn-soft" data-p="${a.email}">Đặt lại mật khẩu</button> ${a.email === me.email ? '' : `<button class="btn ${a.locked ? 'btn-ok' : 'btn-danger'}" data-l="${a.email}">${a.locked ? 'Mở khóa' : 'Khóa'}</button>`}</td></tr>`).join('') + '</tbody>';
+    $('tbl').querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { const a = Accounts.find(b.dataset.l); Accounts.patch(a.email, { locked: !a.locked }); render(); });
+    $('tbl').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { Accounts.patch(b.dataset.p, { password: '123456' }); say('Đã đặt lại mật khẩu của ' + b.dataset.p + ' thành 123456 (bản demo).'); });
+  }
+  $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
+  function roleUI() {
+    const r = $('role').value; $('docWrap').hidden = r !== 'doctor'; $('nameWrap').hidden = r === 'doctor';
+    const have = new Set(Accounts.all().map((a) => a.name)); $('docSel').innerHTML = DOCTORS.filter((d) => !have.has(d.name)).map((d) => `<option value="${d.name}">${d.name}</option>`).join('') || '<option value="">Tất cả bác sĩ đã có tài khoản</option>';
+  }
+  $('role').onchange = roleUI; roleUI();
+  $('addBtn').onclick = () => { $('err').hidden = true; roleUI(); $('dlg').showModal(); };
+  $('no').onclick = () => $('dlg').close();
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault(); const r = $('role').value, name = r === 'doctor' ? $('docSel').value : $('nm').value.trim(), email = $('em').value.trim().toLowerCase();
+    const fail = (t) => { $('err').textContent = t; $('err').hidden = false; };
+    if (!name) return fail(r === 'doctor' ? 'Chưa có bác sĩ nào để tạo tài khoản.' : 'Vui lòng nhập họ và tên.');
+    if (Accounts.find(email)) return fail('Email này đã tồn tại.');
+    Accounts.add({ email, password: $('pw').value, role: r, name }); $('dlg').close(); $('form').reset(); $('pw').value = '123456'; roleUI(); render(); say('Đã tạo tài khoản ' + email + '.');
+  });
+  render();
+</script>
+</body>
+</html>

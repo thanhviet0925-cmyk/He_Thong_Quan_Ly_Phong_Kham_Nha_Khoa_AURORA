@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hồ sơ khám bệnh - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <style>
+      .rec-list{display:flex;flex-direction:column;gap:14px}
+      .rec{display:block;width:100%;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer;padding:20px 22px;border-radius:18px;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+      .rec:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(30,60,140,.2)}
+      .rec{transition:transform .2s,box-shadow .2s}
+      .rec-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:flex-start}
+      .rec-date{font-size:13px;font-weight:700;color:var(--primary)}.rec h3{font-size:18px;font-weight:700;margin-top:2px}.rec .doc{font-size:14px;color:var(--muted)}
+      .rec-cols{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+      .rec-cols small{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+      .rec-cols div div{margin-top:3px;font-size:15px;font-weight:600;line-height:1.5}
+      .rec-more{margin-top:12px;font-size:13.5px;font-weight:700;color:var(--primary)}
+      .dt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+      .dt-grid div{padding:14px 16px;border-radius:12px;background:#f1f4fd}
+      .dt-grid small{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.dt-grid b{display:block;margin-top:3px;font-size:15px;line-height:1.5}
+      @media print{.site-header,.site-footer,.no-print{display:none!important}}
+    </style>
+    <section id="listView" style="display:flex;flex-direction:column;gap:18px">
+      <div>
+        <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Hồ sơ khám bệnh</div>
+        <div class="page-title"><div><h1>Hồ sơ khám bệnh</h1><p>Các lần khám đã hoàn thành. Bấm vào một lần khám để xem chi tiết.</p></div></div>
+      </div>
+      <div class="rec-list" id="records"></div>
+    </section>
+    <section id="detailView" style="display:none;flex-direction:column;gap:18px">
+      <div class="no-print"><button type="button" class="back-btn" id="backBtn">&#8592; Tất cả lần khám</button></div>
+      <div id="detail" style="display:flex;flex-direction:column;gap:18px"></div>
+    </section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="records" data-title="Hồ sơ khám bệnh"></script>
+<script>
+  const me = Store.me();
+  const prof = Patients.raw(me.name);
+  const esc = (t) => String(t == null ? '' : t).replace(/</g, '&lt;');
+  const done = () => Store.all().filter((a) => a.patient === me.name && a.status === STATUS.DONE).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  function renderList() {
+    document.getElementById('records').innerHTML = done().map((a) => `
+      <button type="button" class="rec" data-id="${a.id}">
+        <div class="rec-head"><div><div class="rec-date">${dateVN(a.date)}</div><h3>${a.svcName}</h3><div class="doc">${a.doctor}</div></div><span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge badge-blue">${a.id}</span>${a.fee ? (a.paid ? '<span class="badge badge-ok">Đã thanh toán</span>' : '<span class="badge badge-warn">Chưa thanh toán ' + money(a.fee) + '</span>') : ''}</span></div>
+        <div class="rec-cols"><div><small>Chẩn đoán</small><div>${esc(a.diagnosis) || 'Chưa có chẩn đoán chi tiết'}</div></div>
+          <div><small>Kết quả / dặn dò</small><div>${esc(a.advice || a.treatment || a.note) || 'Không có ghi chú thêm.'}</div></div></div>
+        <div class="rec-more">Xem chi tiết &#8594;</div></button>`).join('') || '<div class="glass empty">Chưa có lần khám nào hoàn thành.</div>';
+    document.querySelectorAll('.rec').forEach((b) => b.onclick = () => { location.hash = b.dataset.id; });
+  }
+  function renderDetail(a) {
+    const s = SERVICE_BY_CODE[a.svc] || {}, d = DOCTORS.find((x) => x.name === a.doctor) || {};
+    const kv = (rows) => '<div class="dt-grid">' + rows.map((x) => `<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('') + '</div>';
+    document.getElementById('detail').innerHTML = `
+      <div class="page-title"><div><div class="crumb">Hồ sơ khám bệnh / ${a.id}</div><h1 style="font-size:30px">${a.svcName}</h1><p>${dateVN(a.date)} · ${hhmm(a.start)} - ${hhmm(a.end)}</p></div>
+        <div class="no-print" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-ghost" onclick="window.print()">In hồ sơ</button><a class="btn btn-primary" href="dat-lich.html?service=${a.svc}${d.id ? '&doctor=' + d.id : ''}">Đặt lịch tái khám</a></div></div>
+      <div class="panel"><h3>Thông tin lần khám</h3>${kv([['Bệnh nhân', esc(me.name)], ['Mã lịch hẹn', a.id], ['Bác sĩ khám', a.doctor], ['Chuyên môn', d.major || '-'], ['Dịch vụ', a.svcName], ['Dị ứng / tiền sử', esc(prof.allergy) || 'Chưa ghi nhận']])}</div>
+      <div class="panel"><h3>Kết quả khám</h3>${kv([['Chẩn đoán', esc(a.diagnosis) || 'Chưa có chẩn đoán chi tiết'], ['Điều trị / thủ thuật đã thực hiện', esc(a.treatment || a.svcName)], ['Đơn thuốc và dặn dò', esc(a.advice || a.note) || 'Không có ghi chú thêm.'], ['Hẹn tái khám', esc(a.revisit) || 'Theo lời dặn của bác sĩ']])}</div>
+      ${a.fee ? `<div class="panel"><h3>Chi phí khám</h3>${kv([['Tổng chi phí', '<span style="font-size:20px;color:#4b3bbd">' + money(a.fee) + '</span>'], ['Trạng thái', a.paid ? '<span class="badge badge-ok">Đã thanh toán</span>' : '<span class="badge badge-warn">Chưa thanh toán</span>'], ['Hình thức', a.paid ? a.payMethod + ' · ' + new Date(a.paidAt).toLocaleDateString('vi-VN') : 'Thanh toán tại quầy thu ngân sau buổi khám (tiền mặt, chuyển khoản hoặc quẹt thẻ)']])}</div>` : ''}
+      <div class="panel"><h3>Hướng dẫn chăm sóc sau điều trị</h3><p>${s.care || 'Giữ vệ sinh răng miệng và tái khám theo lịch hẹn.'}</p></div>`;
+  }
+  function route() {
+    const a = done().find((x) => x.id === location.hash.slice(1));
+    document.getElementById('listView').style.display = a ? 'none' : 'flex';
+    document.getElementById('detailView').style.display = a ? 'flex' : 'none';
+    if (a) { renderDetail(a); window.scrollTo(0, 0); } else renderList();
+  }
+  document.getElementById('backBtn').onclick = () => { location.hash = ''; history.replaceState(null, '', location.pathname); route(); };
+  window.addEventListener('hashchange', route); route();
+</script>
+</body>
+</html>

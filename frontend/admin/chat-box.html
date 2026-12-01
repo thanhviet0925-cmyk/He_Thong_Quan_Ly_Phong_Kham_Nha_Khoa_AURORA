@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý Chat Box - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Quản lý Chat Box</h1><p>Khi trợ lý tự động không trả lời được, cuộc trò chuyện tự chuyển về đây với nhãn "Chờ trả lời" (có số đỏ ở menu và ở Tổng quan). Mở cuộc trò chuyện và trả lời bệnh nhân.</p></div></div>
+    <div class="two-col" style="grid-template-columns:320px minmax(0,1fr)">
+      <aside class="panel" style="padding:14px"><div id="convs" style="display:flex;flex-direction:column;gap:8px"></div></aside>
+      <section class="glass chat" id="thread"></section>
+    </div>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="chat" data-title="Quản lý Chat Box"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  let sel = null, sig = '';
+  function render(force) {
+    const all = Chat.all(), names = Object.keys(all).sort((a, b) => (all[b].unread - all[a].unread) || ((all[b].msgs.slice(-1)[0] || { t: 0 }).t - (all[a].msgs.slice(-1)[0] || { t: 0 }).t));
+    const s2 = JSON.stringify([sel, names.map((n) => [n, all[n].msgs.length, all[n].unread])]); if (s2 === sig && !force) return; sig = s2;
+    if (!sel || !all[sel]) sel = names[0] || null;
+    $('convs').innerHTML = names.map((n) => { const c = all[n], last = c.msgs.slice(-1)[0];
+      return `<button type="button" class="pick ${n === sel ? 'on' : ''}" data-n="${n}"><span style="display:flex;justify-content:space-between;gap:8px"><b>${n}</b>${c.unread ? '<span class="badge badge-warn">Chờ trả lời</span>' : c.handoff ? '<span class="badge badge-ok">Nhân viên</span>' : '<span class="badge badge-blue">Bot</span>'}</span><small>${last ? clip(last.text, 60) : ''}</small></button>`; }).join('') || '<div class="empty">Chưa có cuộc trò chuyện.</div>';
+    $('convs').querySelectorAll('.pick').forEach((b) => b.onclick = () => { sel = b.dataset.n; Chat.markRead(sel); render(true); });
+    if (!sel) { $('thread').innerHTML = '<div class="empty">Chọn một cuộc trò chuyện.</div>'; return; }
+    const c = all[sel];
+    $('thread').innerHTML = `<div style="padding:14px 18px;border-bottom:1px solid rgba(47,107,217,.12);font-weight:700">${sel}</div>
+      <div class="chat-log" id="log">${c.msgs.map((m) => `<div class="${m.from === 'patient' ? 'msg-b' : 'msg-u'}" style="${m.from === 'bot' ? 'background:#e7e9f5;color:#14214d' : ''}"><small style="opacity:.75;display:block">${m.from === 'patient' ? 'Bệnh nhân' : m.from === 'bot' ? 'Trợ lý tự động' : 'Nhân viên'} · ${new Date(m.t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</small>${m.text.replace(/</g, '&lt;')}</div>`).join('')}</div>
+      <form class="chat-bar" id="rf"><input class="input" id="rt" placeholder="Nhập câu trả lời cho bệnh nhân..." autocomplete="off" aria-label="Trả lời"><button class="btn btn-primary" type="submit">Gửi</button></form>`;
+    $('log').scrollTop = $('log').scrollHeight;
+    $('rf').onsubmit = (e) => { e.preventDefault(); const v = $('rt').value.trim(); if (!v) return; Chat.add(sel, 'staff', v, { handoff: true }); render(true); };
+  }
+  render(true); setInterval(() => render(false), 1500);
+</script>
+</body>
+</html>

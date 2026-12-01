@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phân quyền - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+<style>
+  .perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:14px}
+  .perm{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#f1f4fd;cursor:pointer;border:1px solid transparent}
+  .perm input{margin-top:3px;width:18px;height:18px;accent-color:#2f6bd9;flex:none}
+  .perm b{display:block;font-size:14.5px}.perm small{color:var(--muted);font-size:12.5px;line-height:1.4}
+  .perm.on{background:#e3edfd;border-color:#9db6ee}.perm.lock{opacity:.75;cursor:default}
+  .adm{display:flex;flex-direction:column;gap:6px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{border:0;border-radius:999px;padding:9px 18px;font:600 14px inherit;background:#e8edfb;color:var(--indigo);cursor:pointer}.tabs button.on{background:#2f6bd9;color:#fff}
+  .adm-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Phân quyền</h1><p>Chọn nhóm (quản trị viên, bệnh nhân, bác sĩ), tick các chức năng được dùng rồi bấm Lưu. Quyền có hiệu lực ngay ở lần thao tác tiếp theo.</p></div></div>
+    <div class="alert ok" id="msg" hidden></div>
+    <div class="alert err" id="err" hidden></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="admin" class="on">Quản trị viên</button><button type="button" data-t="patient">Bệnh nhân</button><button type="button" data-t="doctor">Bác sĩ</button></div>
+    <div id="list" style="display:flex;flex-direction:column;gap:14px"></div>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="roles" data-title="Phân quyền"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const E = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const me = Store.me() || {};
+  const say = (t, bad) => { const el = $(bad ? 'err' : 'msg'); el.textContent = t; el.hidden = false; setTimeout(() => { el.hidden = true; }, 3500); };
+  function load() {
+    const r = Perm.list();
+    if (!r.ok) { say(r.error || 'Không tải được danh sách.', true); return; }
+    DATA = r.data; draw(DATA);
+  }
+  let DATA = null, TAB = 'admin';
+  document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => { TAB = b.dataset.t; document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b)); draw(DATA); });
+  function drawRole(d, role) {
+    const g = d.roles[role];
+    $('list').innerHTML = `<section class="panel adm" data-role="${role}">
+      <div class="adm-head"><div><h3 style="margin:0">Nhóm ${E(g.label)} <span class="badge badge-blue">Áp dụng cho tất cả ${E(g.label.toLowerCase())}</span></h3>
+        <span style="color:var(--muted);font-size:13.5px">Chức năng bỏ tick sẽ bị tắt với mọi tài khoản ${E(g.label.toLowerCase())}.</span></div>
+        <div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-all="1">Chọn tất cả</button><button type="button" class="btn btn-ghost" data-none="1">Bỏ hết</button><button type="button" class="btn btn-primary" data-save="1">Lưu quyền</button></div></div>
+      <div class="perm-grid">${g.modules.map((m) => `<label class="perm ${g.perms.includes(m.code) ? 'on' : ''}"><input type="checkbox" value="${m.code}" ${g.perms.includes(m.code) ? 'checked' : ''}><span><b>${E(m.label)}</b><small>${E(m.hint)}</small></span></label>`).join('')}</div>
+    </section>`;
+    wire(role);
+  }
+  function wire(role) {
+    $('list').querySelectorAll('.adm').forEach((sec) => {
+      const boxes = () => [...sec.querySelectorAll('input[type=checkbox]')];
+      boxes().forEach((b) => b.onchange = () => b.closest('.perm').classList.toggle('on', b.checked));
+      const set = (v) => boxes().forEach((b) => { if (b.disabled) return; b.checked = v; b.closest('.perm').classList.toggle('on', v); });
+      const all = sec.querySelector('[data-all]'), none = sec.querySelector('[data-none]'), save = sec.querySelector('[data-save]');
+      if (all) all.onclick = () => set(true); if (none) none.onclick = () => set(false);
+      if (save) save.onclick = () => {
+        const perms = boxes().filter((b) => b.checked).map((b) => b.value);
+        const r = role ? Perm.saveRole(role, perms) : Perm.save(sec.dataset.e, perms);
+        if (r.ok) { say(role ? 'Đã lưu quyền cho nhóm ' + DATA.roles[role].label.toLowerCase() + ' (' + perms.length + ' chức năng bật).' : 'Đã lưu quyền của ' + sec.dataset.e + ' (' + perms.length + ' chức năng).'); if (role) DATA.roles[role].perms = perms; }
+      };
+    });
+  }
+  function draw(d) {
+    if (TAB !== 'admin') return drawRole(d, TAB);
+    $('list').innerHTML = d.admins.map((a, i) => {
+      const mine = a.email === me.email, ro = a.isSuper || mine;
+      return `<section class="panel adm" data-e="${E(a.email)}">
+        <div class="adm-head"><div><h3 style="margin:0">${E(a.name)} ${a.isSuper ? '<span class="badge badge-ok">Quản trị tối cao</span>' : '<span class="badge badge-blue">Quản trị viên</span>'}${a.locked ? ' <span class="badge badge-bad">Đã khóa</span>' : ''}</h3>
+          <span style="color:var(--muted);font-size:13.5px">${E(a.email)}${mine ? ' · (bạn)' : ''}</span></div>
+          ${ro ? '' : `<div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" data-all="1">Chọn tất cả</button><button type="button" class="btn btn-ghost" data-none="1">Bỏ hết</button><button type="button" class="btn btn-primary" data-save="1">Lưu quyền</button></div>`}</div>
+        ${ro ? `<p style="margin:6px 0 0;color:var(--muted);font-size:14px">${a.isSuper ? 'Luôn có đủ quyền, không thể thay đổi.' : 'Bạn không thể tự đổi quyền của chính mình.'}</p>` : ''}
+        <div class="perm-grid">${d.modules.map((m) => `<label class="perm ${a.perms.includes(m.code) ? 'on' : ''} ${ro ? 'lock' : ''}"><input type="checkbox" value="${m.code}" ${a.perms.includes(m.code) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span><b>${E(m.label)}</b><small>${E(m.hint)}</small></span></label>`).join('')}</div>
+      </section>`;
+    }).join('') || '<div class="glass empty">Chưa có quản trị viên nào.</div>';
+    wire(null);
+  }
+  load();
+</script>
+</body>
+</html>

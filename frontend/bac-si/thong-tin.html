@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thông tin cá nhân - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="detail" id="d"></div>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="profile" data-title="Thông tin cá nhân"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  const p = Patients.raw(me.name), acc = Store.me();
+  $('d').innerHTML = `
+    <aside class="detail-side">${me.photo ? `<img src="${me.photo}" alt="${me.name}">` : `<div class="doc-initials" style="background:${me.grad}">${me.initials}</div>`}
+      <div class="info"><h2 style="font-size:22px;font-weight:700">${me.name}</h2><div style="font-weight:600;color:#2556b8">${me.major}</div>
+        <div style="color:#55638a;font-size:14px">${me.genderAge} · Mã ${me.id}</div><div style="color:#55638a;font-size:14px">${me.exp}</div></div></aside>
+    <div class="detail-main">
+      <form class="panel" id="f" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px"><h3 style="grid-column:1/-1;margin:0">Thông tin cá nhân</h3>
+        <div><label class="f">Họ và tên</label><input class="input" value="${me.name}" disabled></div>
+        <div><label class="f">Chuyên môn</label><input class="input" value="${me.major}" disabled></div>
+        <div><label class="f" for="ph">Số điện thoại</label><input class="input" id="ph" value="${p.phone || ''}"></div>
+        <div><label class="f" for="em">Email</label><input class="input" id="em" value="${acc ? acc.email : ''}" disabled></div>
+        <div style="grid-column:1/-1"><label class="f" for="in">Giới thiệu ngắn</label><textarea class="input" id="in">${p.intro || me.introShort}</textarea></div>
+        <div style="grid-column:1/-1;display:flex;gap:12px;align-items:center"><button class="btn btn-primary" type="submit">Lưu thay đổi</button><span class="alert ok" id="ok" hidden>Đã lưu.</span></div></form>
+      <div class="panel"><h3>Giới thiệu</h3><p>${me.intro}</p></div>
+      <div class="panel"><h3>Dịch vụ phụ trách</h3><ul class="row-list">${me.services.map((s) => `<li><span><b>${s.code}</b> · ${s.name}</span><span style="color:#55638a">${s.min} phút</span></li>`).join('')}</ul></div>
+      <div class="panel"><h3>Lịch làm việc trong tuần</h3><ul class="row-list">${DAYS6.filter((d) => Sched.week(me)[d].m || Sched.week(me)[d].a).map((d) => { const w = Sched.week(me)[d]; return `<li><b>${d}</b><span style="color:#55638a">${[w.m ? 'Sáng 07:00 - 11:30' : '', w.a ? 'Chiều 13:00 - 17:30' : ''].filter(Boolean).join(' · ')}</span></li>`; }).join('')}</ul></div>
+    </div>`;
+  $('f').addEventListener('submit', (e) => { e.preventDefault(); const r = act('PUT', '/doctor/profile', { phone: $('ph').value, intro: $('in').value }); if (!r.ok) return; $('ok').hidden = false; setTimeout(() => { $('ok').hidden = true; }, 2000); });
+</script>
+</body>
+</html>

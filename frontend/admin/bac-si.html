@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý bác sĩ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Quản lý bác sĩ</h1><p>Tạm ngưng bác sĩ để ẩn khỏi trang đặt lịch và danh sách của bệnh nhân.</p></div></div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
+    <dialog id="dlg"><div class="dlg"><h3 id="dn"></h3><p style="margin:0;color:#55638a;line-height:1.7" id="di"></p><button type="button" class="btn btn-primary" onclick="document.getElementById('dlg').close()">Đóng</button></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="doctors" data-title="Quản lý bác sĩ"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const byTime = (a, b) => (a.date + hhmm(a.start).padStart(5, '0')).localeCompare(b.date + hhmm(b.start).padStart(5, '0'));
+  function render() {
+    $('tbl').innerHTML = '<thead><tr><th>Mã</th><th>Bác sĩ</th><th>Chuyên môn</th><th>Kinh nghiệm</th><th>Dịch vụ</th><th>Ngày làm việc</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + DOCTORS.map((d) => `<tr style="${d.active === false ? 'opacity:.55' : ''}">
+    <td><b>${d.id}</b></td><td><div style="display:flex;align-items:center;gap:10px">${d.photo ? `<img src="../assets/img/${d.photo}" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:center top">` : ''}<div><b>${d.name}</b><br><small style="color:#55638a">${d.genderAge}</small></div></div></td>
+    <td>${d.major}</td><td>${d.years} năm</td><td>${d.svcCodes.join(', ')}</td><td>${Sched.workDays(d).join(', ') || '-'}</td>
+    <td><span class="badge ${d.active === false ? 'badge-bad' : 'badge-ok'}">${d.active === false ? 'Tạm ngưng' : 'Hoạt động'}</span></td>
+    <td style="white-space:nowrap"><button class="btn btn-soft" data-v="${d.id}">Xem</button> <button class="btn ${d.active === false ? 'btn-ok' : 'btn-danger'}" data-t="${d.id}">${d.active === false ? 'Kích hoạt' : 'Tạm ngưng'}</button></td></tr>`).join('') + '</tbody>';
+    $('tbl').querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { const d = DOCTORS.find((x) => x.id === b.dataset.t); Catalog.patch('doctors', d.id, { active: d.active === false }); render(); });
+    $('tbl').querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { const d = DOCTORS.find((x) => x.id === b.dataset.v); $('dn').textContent = d.name + ' - ' + d.major; $('di').textContent = d.intro; $('dlg').showModal(); });
+  }
+  render();
+</script>
+</body>
+</html>

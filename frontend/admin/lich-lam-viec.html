@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý lịch làm việc - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .wk{display:grid;grid-template-columns:130px repeat(6,minmax(0,1fr));gap:8px;min-width:760px}
+  .wk>div,.wk>label{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 8px;border-radius:12px;font-weight:700;font-size:14px}
+  .wk .h{background:#e9eefb;color:var(--indigo)}.wk .h small{font-weight:500;color:var(--muted)}.wk .h.today{background:var(--primary);color:#fff}.wk .h.today small{color:#e6eeff}
+  .wk .rl{align-items:flex-start;background:#fff}.wk .rl small{font-weight:500;color:var(--muted)}
+  .wk .c{cursor:pointer;background:#e0e7f3;color:#55638a;font-weight:600;user-select:none}.wk .c.on{background:linear-gradient(135deg,#2f6bd9,#3470dc);color:#fff}
+  .wk .c.lv{background:#fff1d6;color:#7a5200;cursor:not-allowed}.wk .c.lock{opacity:.5;cursor:not-allowed}.wk .c input{position:absolute;opacity:0;pointer-events:none}
+  .wnav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.wnav b{font-size:17px;min-width:200px;text-align:center}
+</style>
+    <div class="page-title"><div><h1>Quản lý lịch làm việc</h1><p>Xếp ca cho từng bác sĩ theo tuần, duyệt đơn nghỉ phép / nghỉ đột xuất. Tuần và ngày đã qua không thể sửa.</p></div>
+      <div style="min-width:300px"><label class="f" for="doc">Bác sĩ</label><select class="input" id="doc"></select></div></div>
+    <section class="panel" style="display:flex;flex-direction:column;gap:14px"><h3 style="margin:0">Ca làm việc theo tuần</h3>
+      <div class="wnav"><button type="button" class="btn btn-soft" id="prev">&#8592; Tuần trước</button><b id="wlabel"></b><button type="button" class="btn btn-soft" id="next">Tuần sau &#8594;</button><button type="button" class="btn btn-ghost" id="cur" style="min-height:40px">Tuần này</button><span class="badge badge-warn" id="lockTag" hidden>Tuần đã qua - chỉ xem</span><span class="badge badge-blue" id="customTag" hidden>Đã chỉnh riêng tuần này</span></div>
+      <div style="overflow-x:auto"><div class="wk" id="wk"></div></div>
+      <p style="margin:0;font-size:13.5px;color:var(--muted)">Bấm vào ô để bật / tắt ca. Ô vàng là ca bác sĩ đã được duyệt nghỉ (sửa ở phần đơn nghỉ bên dưới). Chủ nhật phòng khám đóng cửa.</p>
+      <div class="alert err" id="err" hidden></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><button type="button" class="btn btn-primary" id="save">Lưu tuần này</button><button type="button" class="btn btn-soft" id="tpl">Đặt làm lịch mặc định các tuần sau</button><span class="alert ok" id="ok" hidden>Đã lưu.</span></div></section>
+    <section class="panel"><h3>Đơn nghỉ phép / nghỉ đột xuất</h3>
+      <div class="tabs" id="lTabs" style="margin-bottom:12px"></div>
+      <div class="tbl-wrap"><table class="tbl" id="lTbl"></table></div></section>
+    <dialog id="lDlg"><div class="dlg"><h3 id="lT">Duyệt đơn nghỉ</h3><p id="lInfo" style="margin:0;color:#55638a"></p><div id="lAff"></div>
+      <label class="f" for="lNote">Ghi chú gửi bác sĩ (không bắt buộc)</label><input class="input" id="lNote">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn btn-primary" id="lOkB">Duyệt đơn</button><button type="button" class="btn btn-danger" id="lNoB">Từ chối</button><button type="button" class="btn btn-soft" id="lX">Đóng</button></div></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="schedule" data-title="Quản lý lịch làm việc"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  $('doc').innerHTML = DOCTORS.map((d) => `<option value="${d.id}">${d.name} - ${d.major}</option>`).join('');
+  const cur = () => DOCTORS.find((d) => d.id === $('doc').value);
+  let mon = mondayOf(iso(new Date())), ltab = 'wait';
+  const today = iso(new Date());
+  function draw() {
+    const d = cur(), w = Sched.week(d, mon), locked = Sched.weekLocked(mon);
+    $('wlabel').textContent = shortVN(mon) + ' - ' + shortVN(shiftISO(mon, 5)) + (mon === mondayOf(today) ? ' (tuần này)' : '');
+    $('lockTag').hidden = !locked; $('customTag').hidden = !Sched.isCustom(d, mon);
+    ['save', 'tpl'].forEach((i) => { $(i).disabled = locked; });
+    let h = '<div></div>' + DAYS6.map((x, i) => { const dt = shiftISO(mon, i); return `<div class="h ${dt === today ? 'today' : ''}">${x}<small>${shortVN(dt)}</small></div>`; }).join('');
+    [['m', 'Ca sáng', '07:00 - 11:30'], ['a', 'Ca chiều', '13:00 - 17:30']].forEach(([k, l, t]) => {
+      h += `<div class="rl">${l}<small>${t}</small></div>` + DAYS6.map((x, i) => {
+        const dt = shiftISO(mon, i), lv = Leave.covers(d.name, dt, k), past = Sched.dayLocked(dt) || locked;
+        return `<label class="c ${w[x][k] && !lv ? 'on' : ''} ${lv ? 'lv' : ''} ${past ? 'lock' : ''}" data-d="${x}" data-k="${k}" data-dt="${dt}"><input type="checkbox" ${w[x][k] ? 'checked' : ''} ${past || lv ? 'disabled' : ''}>${lv ? 'Nghỉ (đã duyệt)' : (w[x][k] ? 'Làm việc' : 'Nghỉ')}</label>`;
+      }).join('');
+    });
+    $('wk').innerHTML = h;
+    $('wk').querySelectorAll('.c:not(.lock):not(.lv)').forEach((c) => c.onclick = (e) => { e.preventDefault(); const i = c.querySelector('input'); i.checked = !i.checked; c.classList.toggle('on', i.checked); c.lastChild.textContent = i.checked ? 'Làm việc' : 'Nghỉ'; });
+    $('err').hidden = $('ok').hidden = true;
+  }
+  function readWeek() {
+    const w = {}; DAYS6.forEach((x) => { w[x] = { m: false, a: false }; });
+    $('wk').querySelectorAll('.c').forEach((c) => { w[c.dataset.d][c.dataset.k] = c.querySelector('input').checked; });
+    return w;
+  }
+  /* lịch hẹn đang giữ chỗ trong tuần nhưng nằm ngoài ca mới */
+  function conflicts(d, w) {
+    return Store.all().filter((a) => a.doctor === d.name && HOLD.includes(a.status) && a.date >= mon && a.date <= shiftISO(mon, 6) && a.date >= today).filter((a) => {
+      const x = w[WD[parseISO(a.date).getDay()]]; return !x || !(a.start < 720 ? x.m : x.a);
+    });
+  }
+  const flash = () => { $('ok').hidden = false; setTimeout(() => { $('ok').hidden = true; }, 2200); };
+  $('doc').onchange = () => { draw(); drawLeave(); };
+  $('prev').onclick = () => { mon = shiftISO(mon, -7); draw(); };
+  $('next').onclick = () => { mon = shiftISO(mon, 7); draw(); };
+  $('cur').onclick = () => { mon = mondayOf(today); draw(); };
+  $('save').onclick = () => {
+    const d = cur(), w = readWeek(), bad = conflicts(d, w);
+    if (bad.length) { $('err').textContent = 'Không thể lưu: ' + bad.length + ' lịch hẹn đã đặt nằm ngoài ca mới (' + bad.slice(0, 3).map((a) => a.id + ' ' + shortVN(a.date) + ' ' + hhmm(a.start)).join(', ') + '). Hãy đổi lịch hoặc hủy các lịch này ở mục Quản lý lịch hẹn trước.'; $('err').hidden = false; return; }
+    Sched.saveWeek(d, mon, w); draw(); flash();
+  };
+  $('tpl').onclick = () => { const d = cur(); Sched.saveTemplate(d, readWeek()); flash(); };
+
+  /* ----- đơn nghỉ ----- */
+  let sel = null;
+  const LT = [['wait', 'Chờ duyệt', (x) => x.status === LEAVE.WAIT], ['ok', 'Đã duyệt', (x) => x.status === LEAVE.OK], ['no', 'Từ chối', (x) => x.status === LEAVE.NO], ['all', 'Tất cả', () => true]];
+  function drawLeave() {
+    const all = Leave.all();
+    $('lTabs').innerHTML = LT.map(([k, l, f]) => `<button type="button" class="tab ${ltab === k ? 'on' : ''}" data-t="${k}">${l} (${all.filter(f).length})</button>`).join('');
+    $('lTabs').querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { ltab = b.dataset.t; drawLeave(); });
+    const f = LT.find((x) => x[0] === ltab)[2], list = all.filter(f).sort((a, b) => a.date.localeCompare(b.date));
+    $('lTbl').innerHTML = '<thead><tr><th>Mã</th><th>Bác sĩ</th><th>Loại</th><th>Ngày nghỉ</th><th>Ca</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + (list.map((x) => {
+      const n = Leave.affected(x.doctor, x.date, x.shift).length;
+      return `<tr><td>${x.id}</td><td>${x.doctor}</td><td>${x.type}</td><td>${dateVN(x.date)}</td><td>${SHIFT_LABEL[x.shift]}</td><td>${x.reason}</td><td><span class="badge ${x.status === LEAVE.OK ? 'badge-ok' : x.status === LEAVE.NO ? 'badge-bad' : 'badge-warn'}">${x.status}</span>${n && x.status !== LEAVE.NO ? `<span class="reason">${n} lịch hẹn bị ảnh hưởng</span>` : ''}</td><td>${x.status === LEAVE.WAIT ? `<button type="button" class="btn btn-soft" data-id="${x.id}">Xem xét</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">Không có đơn nào.</td></tr>') + '</tbody>';
+    $('lTbl').querySelectorAll('[data-id]').forEach((b) => b.onclick = () => openL(b.dataset.id));
+  }
+  function openL(id) {
+    sel = Leave.all().find((x) => x.id === id); const aff = Leave.affected(sel.doctor, sel.date, sel.shift);
+    $('lT').textContent = sel.type + ' - ' + sel.doctor;
+    $('lInfo').textContent = dateVN(sel.date) + ' (' + SHIFT_LABEL[sel.shift] + '). Lý do: ' + sel.reason + '.';
+    $('lAff').innerHTML = aff.length ? '<div class="alert err" style="margin:10px 0">Có ' + aff.length + ' lịch hẹn đã đặt trong thời gian này. Sau khi duyệt, các lịch này được đánh dấu "Cần đổi lịch" ở mục Quản lý lịch hẹn và bệnh nhân sẽ nhận thông báo:<ul style="margin:6px 0 0 18px">' + aff.map((a) => '<li>' + hhmm(a.start) + ' ' + a.patient + ' - ' + a.svcName + '</li>').join('') + '</ul></div>' : '<div class="alert ok" style="margin:10px 0">Không có lịch hẹn nào bị ảnh hưởng.</div>';
+    $('lNote').value = ''; $('lDlg').showModal();
+  }
+  $('lX').onclick = () => $('lDlg').close();
+  $('lOkB').onclick = () => { Leave.set(sel.id, { status: LEAVE.OK, note: $('lNote').value.trim() }); $('lDlg').close(); draw(); drawLeave(); };
+  $('lNoB').onclick = () => { Leave.set(sel.id, { status: LEAVE.NO, note: $('lNote').value.trim() }); $('lDlg').close(); draw(); drawLeave(); };
+  draw(); drawLeave();
+</script>
+</body>
+</html>

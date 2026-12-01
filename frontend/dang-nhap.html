@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  /* Ảnh nền được đặt theo đúng tỉ lệ gốc: logo, tiêu đề và gương mặt nằm bên trái - giữa,
+     thẻ đăng nhập nằm bên phải nên không bao giờ đè lên mặt. */
+  .login{--bg:url(assets/img/login-bg.jpg);position:relative;min-height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#e4f0fc}
+  .login-blur{position:absolute;inset:-40px;background:var(--bg) center/cover no-repeat;filter:blur(30px)}
+  .login-blur:after{content:"";position:absolute;inset:0;background:rgba(236,245,255,.82)}
+  .stage{position:relative;flex:none;width:100%;aspect-ratio:1874/839;min-height:640px}
+  .stage-img{position:absolute;inset:0;background:var(--bg) center top/100% auto no-repeat;
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 90%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 90%,transparent 100%)}
+  .card{position:absolute;top:50%;transform:translateY(-50%);right:3.2%;width:clamp(350px,25vw,450px);padding:26px 30px 24px;border-radius:28px;background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #fff;box-shadow:0 24px 60px rgba(30,60,140,.22),0 2px 8px rgba(30,60,140,.08);display:flex;flex-direction:column;gap:12px}
+  .m-brand{display:none;text-align:center}
+  .m-brand .n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:30px;line-height:1.1;color:var(--indigo)}
+  .m-brand .n span{color:var(--primary)}
+  .m-brand .s{margin-top:4px;font-size:14px;color:var(--muted);font-weight:500}
+  .card-head{text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .card-title{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:24px;line-height:1.1;color:var(--indigo)}
+  .card-title span{color:var(--primary)}
+  .card-sub{font-size:13px;color:var(--muted)}
+  .form-title{text-align:center;font-weight:700;font-size:18px;color:var(--primary)}
+  .field{width:100%;min-height:48px;border:1px solid rgba(47,107,217,.22);border-radius:12px;padding:0 16px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff}
+  .field:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(123,140,242,.18)}
+  .field[hidden]{display:none}
+  form{display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:-2px}
+  .link{font-size:13.5px;font-weight:700;color:var(--primary);text-decoration:none;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+  .msg{padding:10px 14px;border-radius:10px;font-size:13.5px;font-weight:600}
+  .msg.err{background:var(--danger-bg);color:var(--danger)}.msg.ok{background:var(--ok-bg);color:var(--ok)}
+  .switch{text-align:center;font-size:14px;color:var(--muted)}
+  .done{display:none;flex-direction:column;align-items:center;gap:14px;padding:18px 0 8px;text-align:center}
+  .done .ok-circle{width:64px;height:64px;border-radius:50%;background:var(--ok-bg);display:flex;align-items:center;justify-content:center}
+  /* Màn hình nhỏ: ảnh nằm trên, thẻ đăng nhập nằm dưới, không chồng lên nhau */
+  @media(max-width:1199px){
+    .stage{display:flex;flex-direction:column;align-items:center;aspect-ratio:auto;min-height:0;padding-top:calc(100vw * 839 / 1874);padding-bottom:28px}
+    .stage-img{bottom:auto;height:calc(100vw * 839 / 1874);-webkit-mask-image:none;mask-image:none}
+    .card{position:relative;top:auto;right:auto;transform:none;width:calc(100% - 32px);max-width:460px;margin-top:20px}
+  }
+  @media(max-width:700px){
+    .stage{padding-top:240px}
+    .stage-img{height:240px;background-size:cover;background-position:100% 40%;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%);mask-image:linear-gradient(90deg,transparent 0,#000 38%)}
+    .m-brand{display:block;margin-top:18px;position:relative}
+    .card{margin-top:14px;padding:22px 20px}
+  }
+</style>
+</head>
+<body>
+<div class="login">
+  <div class="login-blur" aria-hidden="true"></div>
+  <div class="stage">
+    <div class="stage-img" role="img" aria-label="Nha Khoa AURORA - Nụ cười khỏe đẹp, bắt đầu từ sự quan tâm đúng cách"></div>
+
+    <div class="m-brand"><div class="n">Nha Khoa <span>AURORA</span></div><div class="s">Nụ cười khỏe đẹp, cuộc sống tốt hơn</div></div>
+
+    <!-- Thẻ đăng nhập: một form chung, vai trò do tài khoản quyết định -->
+    <section class="card">
+      <div class="card-head">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7b8cf2" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.2C10.6 4 8.2 3.6 6.6 4.9 4.9 6.3 4.9 9 5.7 11.4c.7 2 .8 4 1.2 6.2.3 1.6 1.2 2.8 2.2 2.8 1.1 0 1.5-1.6 2-3.2.2-.7.5-1 .9-1s.7.3.9 1c.5 1.6.9 3.2 2 3.2 1 0 1.9-1.2 2.2-2.8.4-2.2.5-4.2 1.2-6.2.8-2.4.8-5.1-.9-6.5-1.6-1.3-4-.9-5.4.3z"></path></svg>
+        <div class="card-title" id="brandName"></div>
+        <div class="card-sub">Hệ thống phòng khám chuyên nghiệp</div>
+      </div>
+
+      <div id="formArea">
+        <form id="authForm" novalidate>
+          <div class="form-title" id="formTitle">Đăng nhập</div>
+          <input class="field" id="fullName" type="text" placeholder="Nhập họ và tên" aria-label="Họ và tên" autocomplete="name" hidden>
+          <input class="field" id="phone" type="tel" inputmode="tel" placeholder="Nhập số điện thoại" aria-label="Số điện thoại" autocomplete="tel" hidden>
+          <input class="field" id="email" type="email" placeholder="Nhập email của bạn" aria-label="Email" autocomplete="username">
+          <input class="field" id="password" type="password" placeholder="Nhập mật khẩu" aria-label="Mật khẩu" autocomplete="current-password">
+          <input class="field" id="newPw" type="password" placeholder="Nhập mật khẩu mới" aria-label="Mật khẩu mới" autocomplete="new-password" hidden>
+          <input class="field" id="newPw2" type="password" placeholder="Nhập lại mật khẩu mới" aria-label="Nhập lại mật khẩu mới" autocomplete="new-password" hidden>
+          <div id="msg" class="msg" role="alert" hidden></div>
+          <div class="row"><a class="link" href="#quen-mat-khau" id="forgotLink">Quên mật khẩu?</a></div>
+          <button class="btn btn-primary" id="submitBtn" type="submit" style="min-height:52px;font-size:16px">Đăng nhập</button>
+          <div class="switch"><span id="switchText">Chưa có tài khoản?</span> <button type="button" class="link" id="switchBtn" style="font-size:14px">Đăng ký ngay</button></div>
+        </form>
+      </div>
+
+      <div class="done" id="done">
+        <div class="ok-circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#12803a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+        <div style="font-weight:800;font-size:20px">Đăng nhập thành công</div>
+        <div style="font-size:15px;color:var(--muted)">Xin chào, <b style="color:var(--ink)" id="doneName"></b></div>
+        <a class="btn btn-primary" id="doneLink" href="#" style="align-self:stretch;min-height:54px;font-size:16px"></a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
+<script>
+  document.getElementById('brandName').innerHTML = brandHTML(); document.title = 'Đăng nhập - ' + CLINIC.name;
+  /* Đăng nhập / đăng ký / quên mật khẩu gọi API: POST /api/auth/login, /register, /forgot (mật khẩu được băm bcrypt ở máy chủ). */
+  const TARGET = { patient: 'benh-nhan/trang-chu.html', doctor: 'bac-si/trang-chu.html', admin: 'admin/tong-quan.html' };
+  const roleLabel = { patient: 'bệnh nhân', doctor: 'bác sĩ', admin: 'quản trị' };
+
+  const $ = (id) => document.getElementById(id);
+  let mode = 'login';
+
+  function say(text, kind) {
+    const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.className = 'msg ' + (kind || 'err');
+  }
+  function setMode(next) {
+    mode = next; say('');
+    $('formTitle').textContent = { login: 'Đăng nhập', register: 'Đăng ký tài khoản', forgot: 'Quên mật khẩu' }[mode];
+    $('submitBtn').textContent = { login: 'Đăng nhập', register: 'Tạo tài khoản', forgot: 'Đặt lại mật khẩu' }[mode];
+    $('switchText').textContent = mode === 'register' ? 'Đã có tài khoản?' : 'Chưa có tài khoản?';
+    $('switchBtn').textContent = mode === 'register' ? 'Đăng nhập' : 'Đăng ký ngay';
+    $('fullName').hidden = mode !== 'register';
+    $('phone').hidden = mode !== 'register';
+    $('password').hidden = mode === 'forgot';
+    $('newPw').hidden = mode !== 'forgot';
+    $('newPw2').hidden = mode !== 'forgot';
+    $('password').placeholder = mode === 'register' ? 'Tạo mật khẩu (tối thiểu 6 ký tự)' : 'Nhập mật khẩu';
+    $('password').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+    $('forgotLink').textContent = mode === 'forgot' ? 'Quay lại đăng nhập' : 'Quên mật khẩu?';
+    ['password', 'newPw', 'newPw2'].forEach((id) => { $(id).value = ''; });
+  }
+  $('switchBtn').addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
+  $('forgotLink').addEventListener('click', (e) => { e.preventDefault(); setMode(mode === 'forgot' ? 'login' : 'forgot'); });
+
+  $('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('email').value.trim().toLowerCase(), pw = $('password').value, btn = $('authForm').querySelector('[type=submit]');
+    if (!email) return say('Vui lòng nhập email.');
+    try {
+      if (mode === 'forgot') {
+        const np = $('newPw').value, np2 = $('newPw2').value;
+        if (!np) return say('Vui lòng nhập mật khẩu mới.');
+        if (np.length < 6) return say('Mật khẩu mới cần tối thiểu 6 ký tự.');
+        if (np !== np2) return say('Mật khẩu nhập lại chưa khớp.');
+        btn.disabled = true;
+        await API.call('POST', '/auth/forgot', { email, newPassword: np });
+        setMode('login'); return say('Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', 'ok');
+      }
+      if (!pw) return say('Vui lòng nhập mật khẩu.');
+      btn.disabled = true;
+      if (mode === 'login') {
+        const d = await API.call('POST', '/auth/login', { email, password: pw });      // máy chủ so mật khẩu (bcrypt) và cấp token
+        sessionStorage.setItem('token', d.token);
+        sessionStorage.setItem('user', JSON.stringify(d.user));
+        $('formArea').style.display = 'none';
+        $('done').style.display = 'flex';
+        $('doneName').textContent = d.user.name;
+        $('doneLink').href = TARGET[d.user.role];
+        $('doneLink').textContent = 'Vào trang ' + roleLabel[d.user.role];
+      } else {
+        const name = $('fullName').value.trim();
+        const phone = $('phone').value.replace(/[\s.\-]/g, '');
+        if (!name) return say('Vui lòng nhập họ và tên.');
+        if (!phone) return say('Vui lòng nhập số điện thoại.');
+        if (!/^0\d{9}$/.test(phone)) return say('Số điện thoại cần đủ 10 số và bắt đầu bằng số 0.');
+        if (!/^\S+@\S+\.\S+$/.test(email)) return say('Email chưa đúng định dạng.');
+        if (pw.length < 6) return say('Mật khẩu cần tối thiểu 6 ký tự.');
+        await API.call('POST', '/auth/register', { fullName: name, phone, email, password: pw });
+        setMode('login'); say('Tạo tài khoản thành công. Hãy đăng nhập.', 'ok');
+      }
+    } catch (err) { say(err.message); }
+    finally { btn.disabled = false; }
+  });
+</script>
+</body>
+</html>

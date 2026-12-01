@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hồ sơ bệnh nhân - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .pcard{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+  .pav{flex:0 0 72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:26px;background:linear-gradient(135deg,var(--periwinkle),var(--primary))}
+  .pinfo{flex:1;min-width:240px}.pinfo h2{margin:0;font-size:24px;font-family:'Baloo 2',sans-serif;color:var(--indigo)}
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+  .pgrid div{padding:10px 12px;border-radius:12px;background:#f1f4fd}.pgrid small{display:block;font-size:12px;color:var(--muted)}.pgrid b{font-size:14.5px}
+  .warn-box{margin-top:12px;padding:10px 14px;border-radius:12px;background:#fff1d6;color:#7a5200;font-size:14px}
+  .hx{border-left:4px solid var(--primary)}.hx.mine{border-left-color:var(--violet)}
+</style>
+    <div class="page-title"><div><h1>Hồ sơ bệnh nhân</h1><p>Thông tin bệnh nhân, lịch sử khám trước đây và kết quả chẩn đoán.</p></div></div>
+    <div class="two-col" style="grid-template-columns:320px minmax(0,1fr)">
+      <aside class="panel" style="padding:16px"><input class="input" id="q" type="search" placeholder="Tìm bệnh nhân..." aria-label="Tìm bệnh nhân"><div id="pts" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div></aside>
+      <section id="rec" style="display:flex;flex-direction:column;gap:14px"></section>
+    </div>
+    <dialog id="dlg"><div class="dlg"><h3 id="dTitle">Ghi kết quả khám</h3><p style="margin:0;color:#55638a" id="dInfo"></p>
+      <div><label class="f" for="diag">Kết quả chẩn đoán</label><textarea class="input" id="diag" placeholder="Ví dụ: Sâu răng số 36 mức độ 1"></textarea></div>
+      <div><label class="f" for="treat">Điều trị đã thực hiện</label><textarea class="input" id="treat" placeholder="Ví dụ: Trám composite"></textarea></div>
+      <div><label class="f" for="adv">Dặn dò bệnh nhân</label><textarea class="input" id="adv" placeholder="Ví dụ: Tránh nhai đồ cứng 24 giờ. Tái khám sau 6 tháng."></textarea></div>
+      <div><label class="f" for="rev">Hẹn tái khám</label><input class="input" id="rev" placeholder="Ví dụ: Sau 6 tháng"></div>
+      <div><label class="f" for="fee">Chi phí khám (đ)</label><input class="input" id="fee" type="number" min="0" step="1000" inputmode="numeric"><small id="feeHint" style="color:#55638a"></small></div>
+      <div class="alert err" id="dErr" hidden>Vui lòng nhập kết quả chẩn đoán.</div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" style="flex:1" id="no">Đóng</button><button type="button" class="btn btn-primary" style="flex:1" id="yes">Lưu kết quả</button></div></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="records" data-title="Hồ sơ bệnh nhân"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  let cur = null, afterSave = () => {};
+  function openDone(id, cb) {
+    cur = id; afterSave = cb; const a = Store.all().find((x) => x.id === id);
+    $('dTitle').textContent = a.status === STATUS.DONE ? 'Sửa kết quả khám' : 'Hoàn thành khám và nhập chẩn đoán';
+    $('dInfo').textContent = a.patient + ' · ' + a.svcName + ' · ' + hhmm(a.start) + ' ' + dateVN(a.date);
+    $('diag').value = a.diagnosis || ''; $('treat').value = a.treatment || a.svcName; $('adv').value = a.advice || ''; $('rev').value = a.revisit || ''; $('fee').value = a.fee != null ? a.fee : Store.feeOf(a.svc); $('feeHint').textContent = 'Giá tham khảo: ' + (SERVICE_BY_CODE[a.svc] || {}).price + '. Bệnh nhân thanh toán tại quầy thu ngân.'; $('dErr').hidden = true; $('dlg').showModal();
+  }
+  $('no').onclick = () => $('dlg').close();
+  $('yes').onclick = () => {
+    if (!$('diag').value.trim()) { $('dErr').hidden = false; return; }
+    Store.update(cur, { status: STATUS.DONE, diagnosis: $('diag').value.trim(), treatment: $('treat').value.trim(), advice: $('adv').value.trim(), revisit: $('rev').value.trim(), fee: Math.max(0, parseInt($('fee').value, 10) || 0), paid: !!(Store.all().find((x) => x.id === cur) || {}).paid });
+    $('dlg').close(); afterSave();
+  };
+  let sel = null, q = '', focus = null;
+  { const P = new URLSearchParams(location.search), a0 = P.get('id') && mine().find((x) => x.id === P.get('id')); if (a0) { sel = a0.patient; focus = a0.id; } else sel = P.get('patient'); }
+  const E = (t) => String(t == null ? '' : t).replace(/</g, '&lt;');
+  function patients() { const m = {}; mine().forEach((a) => { (m[a.patient] = m[a.patient] || []).push(a); }); return m; }
+  function render() {
+    const m = patients(), names = Object.keys(m).filter((n) => n.toLowerCase().includes(q)).sort();
+    if (!sel || !m[sel]) sel = names[0] || null;
+    $('pts').innerHTML = names.map((n) => `<button type="button" class="pick ${n === sel ? 'on' : ''}" data-n="${n}"><b>${n}</b><small>${m[n].length} lượt hẹn · ${m[n][0].phone}</small></button>`).join('') || '<div class="empty">Không có bệnh nhân.</div>';
+    $('pts').querySelectorAll('.pick').forEach((b) => b.onclick = () => { sel = b.dataset.n; focus = null; render(); });
+    if (!sel) { $('rec').innerHTML = '<div class="glass empty">Chưa có hồ sơ.</div>'; return; }
+    const all = Store.all().filter((a) => a.patient === sel).sort((a, b) => byTime(b, a)), inf = Patients.info(sel);
+    const done = all.filter((a) => a.status === STATUS.DONE), other = all.filter((a) => a.status !== STATUS.DONE);
+    const cur = all.find((a) => a.id === focus) || null, last = done[0];
+    const initials = sel.split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
+    const dRow = (a) => `<article class="panel hx ${a.doctor === me.name ? 'mine' : ''}">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px"><h3 style="margin:0">${a.svcName}</h3><span class="badge badge-ok">Hoàn thành</span></div>
+      <p style="margin-top:6px">${a.id} · ${dateVN(a.date)} · ${timeRange(a)} · ${a.doctor}${a.doctor === me.name ? ' (bạn)' : ''}</p>
+      <ul class="row-list" style="margin-top:12px"><li><span>Chẩn đoán</span><b style="text-align:right;max-width:70%">${E(a.diagnosis) || '-'}</b></li><li><span>Điều trị</span><b style="text-align:right;max-width:70%">${E(a.treatment) || '-'}</b></li><li><span>Dặn dò</span><b style="text-align:right;max-width:70%">${E(a.advice) || '-'}</b></li>${a.revisit ? `<li><span>Hẹn tái khám</span><b>${E(a.revisit)}</b></li>` : ''}${a.fee ? `<li><span>Chi phí</span><b>${money(a.fee)} · ${a.paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</b></li>` : ''}</ul>
+      ${a.doctor === me.name ? `<button type="button" class="btn btn-soft" style="margin-top:12px" data-edit="${a.id}">Sửa kết quả</button>` : ''}</article>`;
+    $('rec').innerHTML = `<article class="panel"><div class="pcard"><div class="pav">${initials}</div><div class="pinfo"><h2>${E(sel)}</h2><span style="color:var(--muted);font-size:14px">Mã BN: ${all[0].patientId} · ${all[0].phone}</span></div></div>
+      <div class="pgrid"><div><small>Giới tính · tuổi</small><b>${inf.gender ? E(inf.gender) : 'Chưa cập nhật'}${inf.age ? ' · ' + inf.age + ' tuổi' : ''}</b></div><div><small>Ngày sinh</small><b>${inf.dob ? inf.dob.split('-').reverse().join('/') : 'Chưa cập nhật'}</b></div><div><small>Nhóm máu</small><b>${E(inf.blood) || 'Chưa cập nhật'}</b></div><div><small>Địa chỉ</small><b>${E(inf.addr) || 'Chưa cập nhật'}</b></div>
+        <div><small>Số lần đã khám</small><b>${done.length} lần</b></div><div><small>Lần khám gần nhất</small><b>${last ? shortVN(last.date) + ' · ' + last.doctor : 'Lần đầu tới khám'}</b></div></div>
+      <div class="warn-box"><b>Dị ứng / tiền sử bệnh:</b> ${E(inf.allergy) || 'Chưa cập nhật'}</div></article>
+      ${cur ? `<article class="panel" style="border:2px solid var(--primary)"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px"><h3 style="margin:0">Lượt hẹn đang xem: ${cur.svcName}</h3><span class="badge ${phase(cur).c}">${phase(cur).t}</span></div>
+        <p style="margin-top:6px">${cur.id} · ${dateVN(cur.date)} · ${timeRange(cur)} · ${cur.doctor}</p>${cur.note ? `<p style="margin-top:6px">Ghi chú của bệnh nhân khi đặt lịch: <b>${E(cur.note)}</b></p>` : ''}
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${cur.doctor === me.name ? actions(cur) : ''}</div></article>` : ''}
+      <h3 style="margin:6px 0 0;font-size:19px">Lịch sử khám trước đây (${done.length})</h3>
+      ${done.map(dRow).join('') || '<div class="glass empty">Bệnh nhân chưa có lần khám nào hoàn thành.</div>'}
+      ${other.length ? `<h3 style="margin:6px 0 0;font-size:19px">Lịch hẹn khác</h3><div class="panel"><ul class="row-list">${other.map((a) => `<li><span><b>${a.id}</b> · ${dateVN(a.date)} · ${timeRange(a)} · ${a.svcName}</span><span class="badge ${badgeOf(a.status)}">${a.status}</span></li>`).join('')}</ul></div>` : ''}`;
+    bindActions($('rec'), render);
+    $('rec').querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => openDone(b.dataset.edit, render));
+  }
+  $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
+  render();
+</script>
+</body>
+</html>

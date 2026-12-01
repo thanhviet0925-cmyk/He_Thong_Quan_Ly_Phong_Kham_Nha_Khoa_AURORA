@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thông báo - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .nrow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer;padding:16px 20px;border-radius:16px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border:1px solid #fff;box-shadow:var(--shadow);transition:transform .2s}
+  .nrow:hover{transform:translateY(-2px)}
+  .nrow.unread{background:#e3eeff;border-color:rgba(47,107,217,.35)}
+  .nrow .ic{flex:0 0 48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff}
+  .nrow .tx{flex:1;min-width:0}.nrow .tx b{display:block;font-size:16px}.nrow.unread .tx b{color:#14215f}.nrow .tx span{display:block;margin-top:2px;font-size:14px;color:var(--muted);line-height:1.5}.nrow .ago{font-size:13px;color:var(--muted);white-space:nowrap}.nrow.unread .ago{color:#2f6bd9;font-weight:700}
+  .dot{width:12px;height:12px;border-radius:50%;background:#2f6bd9;flex:0 0 12px}.nrow:not(.unread) .dot{visibility:hidden}
+</style>
+    <div class="page-title"><div><h1>Thông báo</h1><p>Lịch làm việc hôm nay, lịch sắp khám, lịch hẹn mới và đơn nghỉ của bạn. Thông báo mới có nền xanh, bấm vào để xem.</p></div></div>
+    <div style="display:flex;flex-direction:column;gap:12px" id="list"></div>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="notif" data-title="Thông báo"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  const GR = { cal: 'linear-gradient(135deg,#7b8cf2,#2f6bd9)', clock: 'linear-gradient(135deg,#a78bfa,#6d4fe0)', x: 'linear-gradient(135deg,#4a6fd0,#14215f)', check: 'linear-gradient(135deg,#2bc4a8,#0a8f86)', bell: 'linear-gradient(135deg,#5aa0f5,#6d4fe0)' };
+  const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'Vừa xong' : m < 60 ? m + ' phút trước' : m < 1440 ? Math.round(m / 60) + ' giờ trước' : m < 2880 ? 'Hôm qua' : Math.round(m / 1440) + ' ngày trước'; };
+  let l = [];
+  function render() {
+    l = Notif.forDoctor(me.name);
+    $('list').innerHTML = l.map((n, k) => `<button type="button" class="nrow ${n.read ? '' : 'unread'}" data-k="${k}"><div class="ic" style="background:${GR[n.icon] || GR.cal}">${svg(ICONS[n.icon] || ICONS.cal, 22)}</div>
+      <div class="tx"><b>${n.title}</b><span>${n.text}</span></div><div class="ago">${ago(n.ts)}</div><span class="dot" aria-label="Chưa đọc"></span></button>`).join('') || '<div class="glass empty">Chưa có thông báo.</div>';
+    $('list').querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { const n = l[+b.dataset.k]; Notif.markRead([n.id]); if (n.href) location.href = n.href; else render(); });
+  }
+  render();
+</script>
+</body>
+</html>

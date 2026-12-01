@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dịch vụ nha khoa - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <section id="listView">
+      <div class="page-title">
+        <div><h1>Dịch vụ nha khoa</h1><p>12 dịch vụ với bảng giá tham khảo. Bấm vào dịch vụ để xem mô tả chi tiết.</p></div>
+        <input class="input" id="q" type="search" placeholder="Tìm dịch vụ..." style="max-width:280px" aria-label="Tìm dịch vụ">
+      </div>
+      <div class="tabs" id="specTabs" style="margin:16px 0"></div>
+      <div class="grid svc-grid" id="svcGrid"></div>
+    </section>
+
+    <section id="detailView" hidden>
+      <button type="button" class="back-btn" id="backBtn">&#8592; Tất cả dịch vụ</button>
+      <div id="detail" style="margin-top:16px"></div>
+    </section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="services" data-title="Dịch vụ"></script>
+<script>
+
+  const listView = document.getElementById('listView'), detailView = document.getElementById('detailView');
+  const arrow = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+  let spec = 'Tất cả', q = '';
+  const specs = ['Tất cả'].concat([...new Set(activeServices().map((s) => s.spec))]);
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+
+  function renderTabs() {
+    document.getElementById('specTabs').innerHTML = specs.map((x) => `<button type="button" class="tab${x === spec ? ' on' : ''}" data-s="${x}">${x}</button>`).join('');
+  }
+  function renderList() {
+    const list = activeServices().filter((s) => (spec === 'Tất cả' || s.spec === spec) && (!q || norm(s.name + ' ' + s.spec).includes(norm(q))));
+    document.getElementById('svcGrid').innerHTML = list.length ? list.map((s) => `
+      <article class="glass svc-card2">
+        <div class="svc-top">
+          <div class="icon-tile">${svg(ICONS[SPEC_ICON[s.spec]])}</div>
+          <div><div class="name">${s.name}</div><div class="meta">${s.spec} · ${s.dur}</div></div>
+        </div>
+        <div class="desc">${s.desc}</div>
+        <div class="svc-foot">
+          <div><small>Giá tham khảo</small><div class="price">${s.price}</div></div>
+          <div class="svc-btns"><a class="btn btn-soft sm" href="#${s.code}">Xem chi tiết</a><a class="btn btn-dark sm" href="dat-lich.html?service=${s.code}">Đặt lịch</a></div>
+        </div>
+      </article>`).join('') : '<div class="glass" style="padding:28px;text-align:center;color:#55638a;grid-column:1/-1">Không tìm thấy dịch vụ phù hợp.</div>';
+  }
+  document.getElementById('specTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; spec = b.dataset.s; renderTabs(); renderList(); });
+  document.getElementById('q').addEventListener('input', (e) => { q = e.target.value.trim(); renderList(); });
+
+  function renderDetail(s) {
+    const li = (arr) => '<ul class="row-list">' + arr.map((x) => `<li><span>${x}</span></li>`).join('') + '</ul>';
+    const txt = (v) => Array.isArray(v) ? li(v) : `<p>${v}</p>`;
+    document.getElementById('detail').innerHTML = `
+      <div class="glass" style="padding:22px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between">
+        <div class="svc-top" style="gap:16px"><div class="icon-tile" style="width:56px;height:56px">${svg(ICONS[SPEC_ICON[s.spec]])}</div>
+          <div><div style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:26px;line-height:1.2;color:#14215f">${s.name}</div><div class="meta">${s.code} · ${s.spec} · Thời gian: ${s.dur}</div></div></div>
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div><small style="color:#55638a">Giá tham khảo</small><div class="price" style="font-size:20px">${s.price}</div></div>
+          <a class="btn btn-primary" href="dat-lich.html?service=${s.code}">Đặt lịch dịch vụ này</a></div>
+      </div>
+      <div class="detail-main" style="margin-top:16px">
+        <div class="panel"><h3>Mô tả dịch vụ</h3>${txt(s.desc)}</div>
+        <div class="panel"><h3>Lợi ích</h3>${txt(s.benefit)}</div>
+        <div class="panel"><h3>Quy trình thực hiện</h3>${txt(s.steps)}</div>
+        <div class="panel"><h3>Chăm sóc sau điều trị</h3>${txt(s.care)}</div>
+        <div class="panel"><h3>Phù hợp với</h3>${txt(s.suit)}</div>
+        <div class="panel"><h3>Bác sĩ thực hiện</h3><ul class="row-list">${activeDoctors().filter((d) => d.svcCodes.includes(s.code)).map((d) => `<li><span><b>${d.name}</b> · ${d.major}</span><a class="btn btn-soft sm" href="dat-lich.html?service=${s.code}&doctor=${d.id}">Đặt lịch</a></li>`).join('')}</ul></div>
+      </div>`;
+  }
+  function route() {
+    const s = SERVICE_BY_CODE[location.hash.slice(1)];
+    if (s) { renderDetail(s); listView.hidden = true; detailView.hidden = false; window.scrollTo(0, 0); }
+    else { detailView.hidden = true; listView.hidden = false; }
+  }
+  document.getElementById('backBtn').addEventListener('click', () => { location.hash = ''; });
+  window.addEventListener('hashchange', route);
+  renderTabs(); renderList(); route();
+
+</script>
+</body>
+</html>

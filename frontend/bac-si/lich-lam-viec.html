@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch làm việc - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .wk{display:grid;grid-template-columns:130px repeat(6,minmax(0,1fr));gap:8px;min-width:780px}
+  .wk>div{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 8px;border-radius:12px;font-weight:700;font-size:14px}
+  .wk .h{background:#e9eefb;color:var(--indigo)}.wk .h small{font-weight:500;color:var(--muted)}.wk .h.today{background:var(--primary);color:#fff}.wk .h.today small{color:#e6eeff}
+  .wk .rl{align-items:flex-start;background:#fff;text-align:left}.wk .rl small{display:block;font-weight:500;color:var(--muted)}
+  .wk .on{background:linear-gradient(135deg,#2f6bd9,#3470dc);color:#fff}.wk .off{background:#e0e7f3;color:#55638a;font-weight:600}
+  .wk .lv{background:#fff1d6;color:#7a5200}.wk .lw{background:#ece9fd;color:#4a35b0}.wk .past{opacity:.5}
+  .wnav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.wnav b{font-size:17px;min-width:210px;text-align:center}
+  .lg{display:flex;flex-wrap:wrap;gap:14px;font-size:13.5px;color:var(--muted)}.lg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+  .lvf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+</style>
+    <div class="page-title"><div><h1>Lịch làm việc</h1><p>Xem ca làm việc theo từng tuần và đăng ký nghỉ phép / nghỉ đột xuất (quản trị viên duyệt).</p></div></div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center">
+        <div class="wnav"><button type="button" class="btn btn-soft" id="prev">&#8592; Tuần trước</button><b id="wlabel"></b><button type="button" class="btn btn-soft" id="next">Tuần sau &#8594;</button><button type="button" class="btn btn-ghost" id="cur" style="min-height:40px">Tuần này</button></div>
+        <div class="lg"><span><i style="background:#2f6bd9"></i>Có ca làm việc</span><span><i style="background:#e0e7f3"></i>Nghỉ</span><span><i style="background:#fff1d6"></i>Nghỉ đã duyệt</span><span><i style="background:#ece9fd"></i>Chờ duyệt nghỉ</span></div></div>
+      <div style="overflow-x:auto"><div class="wk" id="wk"></div></div></div>
+    <section class="panel"><h3>Đăng ký nghỉ phép / nghỉ đột xuất</h3>
+      <p style="margin:0 0 14px;font-size:14px;color:var(--muted)">Nghỉ phép: gửi trước ít nhất 3 ngày. Nghỉ đột xuất: chỉ cho hôm nay hoặc 2 ngày tới. Đơn được duyệt thì phòng khám sẽ đổi lịch cho các bệnh nhân bị ảnh hưởng và không xếp thêm lịch cho bạn.</p>
+      <div class="lvf">
+        <div><label class="f" for="lType">Loại nghỉ</label><select class="input" id="lType"><option>Nghỉ phép</option><option>Nghỉ đột xuất</option></select></div>
+        <div><label class="f" for="lDate">Ngày nghỉ</label><input class="input" type="date" id="lDate"></div>
+        <div><label class="f" for="lShift">Ca nghỉ</label><select class="input" id="lShift"><option value="all">Cả ngày</option><option value="m">Ca sáng (07:00 - 11:30)</option><option value="a">Ca chiều (13:00 - 17:30)</option></select></div>
+        <div style="grid-column:1/-1"><label class="f" for="lWhy">Lý do</label><input class="input" id="lWhy" placeholder="Ví dụ: Việc gia đình, ốm đột xuất..."></div>
+      </div>
+      <div class="alert err" id="lErr" hidden style="margin-top:12px"></div><div class="alert ok" id="lOk" hidden style="margin-top:12px">Đã gửi đơn, vui lòng chờ quản trị viên duyệt.</div>
+      <button type="button" class="btn btn-primary" id="lSend" style="margin-top:14px">Gửi đơn xin nghỉ</button></section>
+    <section class="panel"><h3>Đơn nghỉ của tôi</h3><div class="tbl-wrap"><table class="tbl" id="lTbl"></table></div></section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="schedule" data-title="Lịch làm việc"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  let mon = mondayOf(iso(new Date()));
+  const today = iso(new Date());
+  function drawWeek() {
+    const w = Sched.week(me, mon), dates = DAYS6.map((d, i) => shiftISO(mon, i));
+    $('wlabel').textContent = shortVN(mon) + ' - ' + shortVN(shiftISO(mon, 5)) + (mon === mondayOf(today) ? ' (tuần này)' : '');
+    const lvOf = (date, k) => { const x = Leave.forDoctor(me.name).find((l) => l.date === date && (l.shift === 'all' || l.shift === k) && l.status !== LEAVE.NO); return x; };
+    const cell = (d, i, k) => {
+      const date = dates[i], past = Sched.dayLocked(date) ? ' past' : '';
+      if (!w[d][k]) return `<div class="off${past}">Nghỉ</div>`;
+      const l = lvOf(date, k);
+      if (l && l.status === LEAVE.OK) return `<div class="lv${past}">Nghỉ ${l.type === 'Nghỉ phép' ? 'phép' : 'đột xuất'}</div>`;
+      if (l) return `<div class="lw${past}">Chờ duyệt nghỉ</div>`;
+      return `<div class="on${past}">Làm việc</div>`;
+    };
+    $('wk').innerHTML = '<div></div>' + DAYS6.map((d, i) => `<div class="h ${dates[i] === today ? 'today' : ''}">${d}<small>${shortVN(dates[i])}</small></div>`).join('') +
+      '<div class="rl"><span>Ca sáng<small>07:00 - 11:30</small></span></div>' + DAYS6.map((d, i) => cell(d, i, 'm')).join('') +
+      '<div class="rl"><span>Ca chiều<small>13:00 - 17:30</small></span></div>' + DAYS6.map((d, i) => cell(d, i, 'a')).join('');
+  }
+  $('prev').onclick = () => { mon = shiftISO(mon, -7); drawWeek(); };
+  $('next').onclick = () => { mon = shiftISO(mon, 7); drawWeek(); };
+  $('cur').onclick = () => { mon = mondayOf(today); drawWeek(); };
+  $('lDate').min = today;
+  function drawLeaves() {
+    const l = Leave.forDoctor(me.name);
+    $('lTbl').innerHTML = '<thead><tr><th>Mã</th><th>Loại</th><th>Ngày nghỉ</th><th>Ca</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + (l.map((x) => `<tr><td><b>${x.id}</b></td><td>${x.type}</td><td>${dateVN(x.date)}</td><td>${SHIFT_LABEL[x.shift]}</td><td>${x.reason}${x.note ? '<br><small style="color:#55638a">Admin: ' + x.note + '</small>' : ''}</td>
+      <td><span class="badge ${x.status === LEAVE.OK ? 'badge-ok' : x.status === LEAVE.NO ? 'badge-bad' : 'badge-warn'}">${x.status}</span></td>
+      <td>${x.status === LEAVE.WAIT ? `<button type="button" class="btn btn-soft" data-x="${x.id}">Rút đơn</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Chưa có đơn xin nghỉ.</td></tr>') + '</tbody>';
+    $('lTbl').querySelectorAll('[data-x]').forEach((b) => b.onclick = () => { Leave.remove(b.dataset.x); drawLeaves(); drawWeek(); });
+  }
+  $('lSend').onclick = () => {
+    const fail = (m) => { $('lErr').textContent = m; $('lErr').hidden = false; $('lOk').hidden = true; };
+    const type = $('lType').value, date = $('lDate').value, shift = $('lShift').value, why = $('lWhy').value.trim();
+    if (!date) return fail('Vui lòng chọn ngày nghỉ.');
+    if (date < today) return fail('Không thể xin nghỉ cho ngày đã qua.');
+    const gap = Math.round((parseISO(date) - parseISO(today)) / 864e5);
+    if (type === 'Nghỉ phép' && gap < 3) return fail('Nghỉ phép phải gửi trước ít nhất 3 ngày. Nếu việc gấp, hãy chọn "Nghỉ đột xuất".');
+    if (type === 'Nghỉ đột xuất' && gap > 2) return fail('Nghỉ đột xuất chỉ áp dụng cho hôm nay hoặc 2 ngày tới. Nghỉ xa hơn vui lòng chọn "Nghỉ phép".');
+    if (!why) return fail('Vui lòng ghi lý do nghỉ.');
+    const wk = Sched.week(me, mondayOf(date))[WD[parseISO(date).getDay()]];
+    if (!wk || !(shift === 'all' ? (wk.m || wk.a) : wk[shift])) return fail('Bạn không có ca làm việc này vào ngày đã chọn.');
+    if (Leave.forDoctor(me.name).some((x) => x.date === date && x.status !== LEAVE.NO && (x.shift === 'all' || shift === 'all' || x.shift === shift))) return fail('Ngày này đã có đơn nghỉ trùng ca (đang chờ hoặc đã duyệt).');
+    const n = Leave.affected(me.name, date, shift).length;
+    Leave.add({ doctor: me.name, type, date, shift, reason: why });
+    $('lErr').hidden = true; $('lOk').textContent = 'Đã gửi đơn, vui lòng chờ quản trị viên duyệt.' + (n ? ' Có ' + n + ' lịch hẹn trong ca này, quản trị viên sẽ đổi lịch cho bệnh nhân trước khi duyệt.' : ''); $('lOk').hidden = false;
+    $('lWhy').value = ''; drawLeaves(); drawWeek();
+  };
+  drawWeek(); drawLeaves();
+</script>
+</body>
+</html>

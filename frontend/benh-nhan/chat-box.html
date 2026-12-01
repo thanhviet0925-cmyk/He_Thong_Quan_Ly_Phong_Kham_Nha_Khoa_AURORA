@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Box hỗ trợ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <style>
+      .cx{display:flex;flex-direction:column;height:calc(100vh - 210px);min-height:520px;max-height:680px;overflow:hidden;padding:0}
+      .cx-head{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid rgba(47,107,217,.12);background:rgba(255,255,255,.7)}
+      .cx-av{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 46px;color:#fff;font-weight:800;font-size:15px;background:linear-gradient(135deg,var(--periwinkle),var(--primary))}
+      .cx-av.st{background:linear-gradient(135deg,#a78bfa,#6d4fe0)}
+      .cx-head b{display:block;font-size:16px}.cx-head span{font-size:13px;color:var(--muted)}
+      .cx-banner{padding:10px 20px;font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+      .cx-banner[hidden]{display:none}
+      .cx-banner.wait{background:#fff6e3;color:#7a5200}.cx-banner.live{background:#ece9fd;color:#4a35b0}
+      .cx-log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+      .row{display:flex;gap:10px;max-width:82%}.row.u{align-self:flex-end;flex-direction:row-reverse}
+      .row .av{width:34px;height:34px;border-radius:50%;flex:0 0 34px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;background:linear-gradient(135deg,var(--periwinkle),var(--primary));margin-top:18px}
+      .row.s .av{background:linear-gradient(135deg,#a78bfa,#6d4fe0)}
+      .row .who{font-size:12px;font-weight:700;color:var(--muted);margin:0 4px 3px}.row.u .who{text-align:right}.row.s .who{color:#5a46c8}
+      .row .bub{padding:11px 15px;border-radius:16px;font-size:15px;line-height:1.55;white-space:pre-line}
+      .row.b .bub{background:#eef1fb;border-bottom-left-radius:4px}
+      .row.s .bub{background:#e9e4fb;border:1px solid rgba(109,79,224,.3);border-bottom-left-radius:4px;color:#2c1f73}
+      .row.u .bub{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;border-bottom-right-radius:4px}
+      .row.u .av{display:none}
+      .cxwrap{display:block}
+      .cx-side{padding:20px;display:flex;flex-direction:column;gap:14px}.cx-side h3{margin:0;font-size:18px}
+      .cx-side .grp{padding:14px;border-radius:14px;display:flex;flex-direction:column;gap:8px}.cx-side .grp p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+      .cx-side .grp.auto{background:#eaf1fe}.cx-side .grp.staff{background:#ece9fd}
+      .cx-side .gh{display:flex;align-items:center;gap:8px;font-size:14.5px}
+      .tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#fff}.tag.auto{background:var(--primary)}.tag.staff{background:var(--violet)}
+      .cx-sug{display:flex;flex-wrap:wrap;gap:8px}
+      .cx-sug button{border:1px solid rgba(47,107,217,.25);background:#fff;border-radius:999px;min-height:36px;padding:0 14px;font-family:inherit;font-weight:600;font-size:13.5px;color:var(--ink);cursor:pointer}
+      .cx-sug button:hover{background:#f4f7ff}.staff .cx-sug button{border-color:rgba(109,79,224,.35);color:#4a35b0}
+      .cx-note{font-size:12.5px;line-height:1.55;color:var(--muted);padding:0 4px}
+      .row .tg{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;vertical-align:1px}.tg.auto{background:var(--primary)}.tg.staff{background:var(--violet)}
+      .row .cta{margin-top:8px}.row .cta button{border:0;background:var(--violet);color:#fff;border-radius:999px;min-height:36px;padding:0 16px;font-family:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+      @media(max-width:980px){.cxwrap{grid-template-columns:1fr}.cx{height:calc(100vh - 150px)}}
+      .cx-bar{display:flex;gap:10px;padding:14px 16px;border-top:1px solid rgba(47,107,217,.12);background:rgba(255,255,255,.8)}.cx-bar .input{flex:1}
+    </style>
+    <div>
+      <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Chat Box hỗ trợ</div>
+      <div class="page-title"><div><h1>Chat Box hỗ trợ</h1></div><button type="button" class="btn btn-ghost" id="clear">Xóa cuộc trò chuyện</button></div>
+    </div>
+    <div class="cxwrap">
+    <section class="glass cx">
+      <div class="cx-head"><div class="cx-av" id="hAv"></div><div><b>Hỗ trợ phòng khám</b><span>Trợ lý tự động trả lời ngay. Câu hỏi ngoài khả năng sẽ được chuyển cho nhân viên</span></div></div>
+      <div class="cx-banner" id="banner" hidden></div>
+      <div class="cx-log" id="log" aria-live="polite"></div>
+      <form class="cx-bar" id="form"><input class="input" id="msg" placeholder="Nhập câu hỏi của bạn" autocomplete="off" aria-label="Tin nhắn"><button class="btn btn-primary" type="submit">Gửi</button></form>
+    </section>
+    </div>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="chat" data-title="Chat Box"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const me = Store.me();
+
+  let shown = '';
+  const esc = (t) => String(t).replace(/</g, '&lt;');
+  
+  function render() {
+    const c = Store.me() ? Chat.conv(me.name) : { msgs: [], handoff: false };
+    const sig = c.msgs.length + ':' + c.handoff + ':' + c.unread;
+    if (sig === shown) return; shown = sig;
+    const hasStaff = c.msgs.some((m) => m.from === 'staff');
+    
+    // Biểu ngữ: chỉ hiện khi đang chờ nhân viên (có câu hỏi bot chưa trả lời được) hoặc nhân viên vừa trả lời.
+    // Hỏi câu mới mà bot trả lời được thì máy chủ tự quay lại chế độ tự động và biểu ngữ biến mất.
+    const bn = $('banner');
+    bn.hidden = !c.handoff;
+    bn.className = 'cx-banner ' + (c.unread ? 'wait' : 'live');
+    bn.innerHTML = c.unread ? '<span>Đang chờ nhân viên phản hồi... Nhân viên sẽ trả lời ngay tại đây. Bạn vẫn có thể hỏi tiếp, trợ lý tự động sẽ trả lời những câu quen thuộc.</span>' : '<span>Nhân viên đang hỗ trợ bạn. Câu hỏi quen thuộc vẫn được trợ lý tự động trả lời ngay.</span>';
+
+    $('hAv').textContent = c.handoff && hasStaff && !c.unread ? 'NV' : brandInitials(); 
+    $('hAv').className = 'cx-av' + (c.handoff && hasStaff && !c.unread ? ' st' : '');
+    
+    $('log').innerHTML = c.msgs.map((m) => {
+      const k = m.from === 'patient' ? 'u' : m.from === 'staff' ? 's' : 'b';
+      const who = k === 'u' ? 'Bạn' : k === 's' ? 'Nhân viên' : 'Trợ lý tự động';
+      const tg = k === 'b' ? '<span class="tg auto">Tự động</span>' : k === 's' ? '<span class="tg staff">Nhân viên</span>' : '';
+      return `<div class="row ${k}"><div class="av">${k === 's' ? 'NV' : brandInitials()}</div><div><div class="who">${who}${tg}</div><div class="bub">${esc(m.text)}</div></div></div>`;
+    }).join('');
+    
+    $('log').scrollTop = $('log').scrollHeight;
+    Notif.markRead(c.msgs.filter((m) => m.from === 'staff').map((m) => 'chat:' + m.t));
+  }
+
+  /* Gửi tin: máy chủ (backend/lib/bot.js) quyết định bot trả lời hay chuyển nhân viên cho TỪNG câu hỏi; trang chỉ gửi rồi vẽ lại. */
+  function send(text) {
+    text = text.trim(); if (!text) return;
+    Chat.add(me.name, 'patient', text); shown = ''; render();
+  }
+
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); const v = $('msg').value; $('msg').value = ''; send(v); });
+  $('clear').onclick = () => { Chat.clear(); shown = ''; render(); };
+  
+  render(); setInterval(render, 1500);       
+</script>
+</body>
+</html>

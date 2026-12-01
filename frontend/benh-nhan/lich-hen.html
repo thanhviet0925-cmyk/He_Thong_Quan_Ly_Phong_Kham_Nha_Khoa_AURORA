@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch hẹn của tôi - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <style>
+      .ap-list{display:flex;flex-direction:column;gap:14px}
+      .ap{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;background:var(--glass);border:1px solid #fff;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+      .ap-date{flex:0 0 70px;width:70px;text-align:center;border-radius:16px;padding:10px 0;color:#fff;background:linear-gradient(135deg,var(--periwinkle),var(--primary))}
+      .ap-date span{display:block;font-size:13px;font-weight:600}.ap-date b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+      .ap-main{flex:1 1 260px;min-width:0}.ap-main h3{font-size:17px;font-weight:700}.ap-main .meta{margin-top:2px;font-size:14px;color:var(--muted)}
+      .ap-acts{display:flex;flex-wrap:wrap;gap:8px}
+      .ap-box{flex:1 1 100%;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;background:#f4f1fd;border:1px solid rgba(109,79,224,.2)}
+      .ap-box.req{background:#fff6e3;border-color:rgba(138,90,0,.25);color:#6b4600;font-size:14px;line-height:1.6}
+      .chips{display:flex;flex-wrap:wrap;gap:8px}
+      .chip-r{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(47,107,217,.28);background:#fff;color:var(--ink);font-family:inherit;font-weight:600;font-size:13.5px;cursor:pointer}
+      .chip-r.on{background:#ece9fd;color:#5a46c8;border-color:#6d4fe0}
+    </style>
+    <div>
+      <div class="crumb"><a href="trang-chu.html">Trang chủ</a> / Lịch hẹn của tôi</div>
+      <div class="page-title"><div><h1>Lịch hẹn của tôi</h1><p id="who"></p></div>
+        <a class="btn btn-primary" href="dat-lich.html">+ Đặt lịch hẹn mới</a></div>
+    </div>
+    <section class="ap-list" id="list"></section>
+
+    <dialog id="detailDlg"><div class="dlg"><h3>Chi tiết lịch hẹn</h3><ul class="row-list" id="dInfo"></ul>
+      <button type="button" class="btn btn-primary" onclick="document.getElementById('detailDlg').close()">Đóng</button></div></dialog>
+    <dialog id="rsDlg"><div class="dlg"><h3>Đổi lịch hẹn</h3><p style="margin:0;color:#55638a" id="rsInfo"></p>
+      <div><label class="f" for="rsDate">Chọn ngày mới</label><input class="input" type="date" id="rsDate"></div>
+      <div id="rsSlots"></div>
+      <div class="alert err" id="rsErr" hidden></div>
+      <div style="font-size:13px;color:#55638a">Mỗi lịch được tự đổi 1 lần, chỉ khi còn ít nhất <span id="rsNeed">12</span> giờ trước giờ khám. Muốn đổi bác sĩ hoặc dịch vụ, hãy hủy lịch rồi đặt lại.</div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" style="flex:1" id="rsNo">Đóng</button><button type="button" class="btn btn-primary" style="flex:1" id="rsYes">Xác nhận đổi lịch</button></div></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="patient" data-active="appts" data-title="Lịch hẹn của tôi"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const me = Store.me();
+  $('who').innerHTML = 'Bệnh nhân: <b>' + me.name + '</b>';
+  const REASONS = ['Lịch họp đột xuất', 'Bận việc gia đình', 'Sức khỏe không tốt', 'Muốn đổi sang ngày khác'];
+  let cancelId = null, reasonText = '', reasonErr = false;
+  const mine = () => Store.all().filter((a) => a.patient === me.name).sort((a, b) => {
+    const up = (x) => [STATUS.OK, STATUS.PENDING, STATUS.CANCEL_WAIT].includes(x.status);
+    if (up(a) !== up(b)) return up(a) ? -1 : 1;                       // lịch sắp tới lên trước
+    const k = (x) => x.date + String(x.start).padStart(4, '0');
+    return up(a) ? k(a).localeCompare(k(b)) : k(b).localeCompare(k(a));
+  });
+  const esc = (t) => String(t).replace(/</g, '&lt;');
+
+  function render() {
+    $('list').innerHTML = mine().map((a) => {
+      const d = parseISO(a.date), open = cancelId === a.id;
+      const canCancel = [STATUS.OK, STATUS.PENDING].includes(a.status) && !open;
+      const acts = [`<button type="button" class="btn btn-soft" data-act="view" data-id="${a.id}">Xem</button>`];
+      const canMove = a.status === STATUS.OK && !open && !(a.movedCount >= 1) && Store.hoursUntil(a) >= Settings.get().cancelHours;
+      if (canMove) acts.push(`<button type="button" class="btn btn-soft" data-act="move" data-id="${a.id}">Đổi lịch</button>`);
+      if (canCancel) acts.push(`<button type="button" class="btn btn-danger" data-act="cancel" data-id="${a.id}">Hủy lịch</button>`);
+      if (a.status === STATUS.DONE) acts.push(`<a class="btn btn-primary" style="min-height:40px;font-size:13.5px" href="dat-lich.html?service=${a.svc}">Đặt lịch tái khám</a>`);
+      if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) acts.push(`<a class="btn btn-soft" href="dat-lich.html?service=${a.svc}">Đặt lại</a>`);
+      let extra = '';
+      if (a.status === STATUS.CANCEL_WAIT) extra = `<div class="ap-box req"><span><b>Yêu cầu hủy đang chờ phòng khám chấp nhận.</b> Lý do của bạn: ${esc(a.reason)}. Lịch vẫn được giữ cho đến khi phòng khám đồng ý.</span></div>`;
+      if (open) {
+        const need = Settings.get().cancelHours, late = Store.hoursUntil(a) < need;
+        extra = `<div class="ap-box" id="cancelBox">
+          <div style="font-weight:700">Lý do hủy lịch</div>
+          <div class="chips">${REASONS.map((r) => `<button type="button" class="chip-r ${reasonText === r ? 'on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
+          <textarea class="input" id="reason" rows="2" aria-label="Lý do hủy lịch" placeholder="Ghi rõ lý do, ví dụ: lịch họp đột xuất">${esc(reasonText)}</textarea>
+          <div class="alert err" id="cErr" ${reasonErr ? '' : 'hidden'}>Vui lòng ghi lý do hủy lịch.</div>
+          <div class="alert err" id="late" ${late ? '' : 'hidden'}>Chỉ được hủy trước giờ khám ít nhất ${need} giờ. Vui lòng gọi hotline ${CLINIC.phone} để được hỗ trợ.</div>
+          <div style="font-size:13px;color:#55638a">Yêu cầu sẽ được gửi đến phòng khám. Lịch chỉ được hủy sau khi admin chấp nhận.</div>
+          <div class="ap-acts"><button type="button" class="btn btn-primary" id="cSend" ${late ? 'disabled style="opacity:.5"' : ''}>Gửi yêu cầu hủy</button><button type="button" class="btn btn-ghost" id="cClose">Giữ lịch</button></div></div>`;
+      }
+      return `<article class="ap" data-id="${a.id}">
+        <div class="ap-date"><span>Th${d.getMonth() + 1}</span><b>${String(d.getDate()).padStart(2, '0')}</b></div>
+        <div class="ap-main"><h3>${a.svcName}</h3><div class="meta">${a.doctor} · ${timeRange(a)} · ${dateVN(a.date)}</div>
+          ${a.moved && a.status === STATUS.OK ? `<div class="meta">Đã đổi từ ${hhmm(a.moved.from.start)} ${shortVN(a.moved.from.date)}${a.moved.by === 'admin' ? ' (do phòng khám đổi)' : ''}</div>` : ''}
+          ${a.status === STATUS.CANCEL && a.reason ? `<div class="meta">Lý do hủy: <b>${esc(a.reason)}</b></div>` : ''}</div>
+        <span class="badge ${badgeOf(a.status)}">${a.status}</span>
+        <div class="ap-acts">${acts.join('')}</div>${extra}</article>`;
+    }).join('') || '<div class="glass empty">Bạn chưa có lịch hẹn nào.</div>';
+    $('list').querySelectorAll('[data-act]').forEach((b) => b.onclick = () => {
+      if (b.dataset.act === 'move') openMove(b.dataset.id); else if (b.dataset.act === 'cancel') { cancelId = b.dataset.id; reasonText = ''; reasonErr = false; render(); const r = $('reason'); if (r) r.focus(); } else openView(b.dataset.id);
+    });
+    if (cancelId) {
+      document.querySelectorAll('.chip-r').forEach((b) => b.onclick = () => { reasonText = b.dataset.r; reasonErr = false; render(); });
+      $('reason').addEventListener('input', (e) => { reasonText = e.target.value; });
+      $('cClose').onclick = () => { cancelId = null; render(); };
+      $('cSend').onclick = () => {
+        const r = $('reason').value.trim(); if (!r) { reasonErr = true; reasonText = ''; render(); return; }
+        Store.requestCancel(cancelId, r); cancelId = null; reasonText = ''; render();
+      };
+    }
+  }
+  /* ----- Đổi lịch: cùng bác sĩ và dịch vụ, chọn ngày và khung giờ còn trống ----- */
+  let mv = null;
+  function drawMove() {
+    const a = mv.a, sl = Store.slots(a.doctor, mv.date, a.end - a.start, a.id);
+    $('rsSlots').innerHTML = sl.length ? '<div class="slots">' + sl.map((x) => `<button type="button" class="slot ${mv.start === x.start ? 'on' : ''}" data-s="${x.start}" ${x.free ? '' : 'disabled'}>${hhmm(x.start)} - ${hhmm(x.end)}</button>`).join('') + '</div>'
+      : `<div class="empty">${a.doctor} không làm việc ngày này. Vui lòng chọn ngày khác.</div>`;
+    $('rsSlots').querySelectorAll('.slot:not(:disabled)').forEach((b) => b.onclick = () => { mv.start = +b.dataset.s; $('rsErr').hidden = true; drawMove(); });
+  }
+  function openMove(id) {
+    const a = Store.all().find((x) => x.id === id);
+    mv = { a, date: a.date, start: null };
+    $('rsInfo').textContent = a.svcName + ' · ' + a.doctor + ' · hiện tại ' + timeRange(a) + ' ' + dateVN(a.date);
+    $('rsNeed').textContent = Settings.get().cancelHours; $('rsDate').min = iso(new Date()); $('rsDate').value = a.date; $('rsErr').hidden = true;
+    drawMove(); $('rsDlg').showModal();
+  }
+  $('rsDate').addEventListener('change', (e) => { mv.date = e.target.value; mv.start = null; drawMove(); });
+  $('rsNo').onclick = () => $('rsDlg').close();
+  $('rsYes').onclick = () => {
+    const err = (m) => { $('rsErr').textContent = m; $('rsErr').hidden = false; };
+    if (mv.start === null) return err('Vui lòng chọn khung giờ mới.');
+    if (mv.date === mv.a.date && mv.start === mv.a.start) return err('Bạn đang chọn đúng giờ hiện tại.');
+    const r = Store.reschedule(mv.a.id, mv.date, mv.start, 'patient');
+    if (!r.ok) { err(r.error); drawMove(); return; }
+    $('rsDlg').close(); render();
+  };
+  function openView(id) {
+    const a = Store.all().find((x) => x.id === id);
+    $('dInfo').innerHTML = [['Mã lịch hẹn', a.id], ['Dịch vụ', a.svcName], ['Bác sĩ', a.doctor], ['Thời gian', timeRange(a) + ' · ' + dateVN(a.date)], ['Địa điểm', CLINIC.address], ['Trạng thái', a.status], ['Ghi chú', a.note || '-']]
+      .map((x) => `<li><span>${x[0]}</span><b style="text-align:right">${x[1]}</b></li>`).join('');
+    $('detailDlg').showModal();
+  }
+  render();
+</script>
+</body>
+</html>

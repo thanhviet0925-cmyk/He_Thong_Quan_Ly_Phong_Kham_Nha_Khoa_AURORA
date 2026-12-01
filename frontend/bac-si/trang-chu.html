@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổng quan bác sĩ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+<style>
+  .hero3 .date{display:inline-block;padding:6px 14px;border-radius:999px;background:#fff;font-size:14px;font-weight:600;color:#2556b8}
+  .hero3 .dnum{display:flex;gap:10px}.hero3 .dnum div{flex:1;text-align:center;padding:8px 4px;border-radius:12px;background:#f1f4fd}
+  .hero3 .dnum b{display:block;font-size:20px;color:var(--indigo)}.hero3 .dnum small{font-size:12px;color:var(--muted)}
+</style>
+    <style>:root{--hero:url(../img/hero.jpg)}</style>
+    <section class="hero3">
+      <div class="h-left">
+        <span class="date" id="dateTag"></span>
+        <h1 id="greet"></h1>
+        <p id="sub"></p>
+        <div class="hero-actions"><a class="btn btn-primary btn-pill" href="hom-nay.html">Mở lịch khám hôm nay</a><a class="btn btn-ghost btn-pill" href="lich-kham.html">Danh sách lịch hẹn</a></div>
+      </div>
+      <div class="h-photo" role="img" aria-label="Phòng khám nha khoa"></div>
+      <div class="h-right">
+        <div class="next-appt" id="next">
+          <small class="cap">BỆNH NHÂN TIẾP THEO</small>
+          <div class="next-row">
+            <div class="next-date"><span>Giờ</span><b id="nxT">09:00</b></div>
+            <div class="next-info"><strong id="nxP"></strong><div class="next-doc" id="nxS"></div><div class="next-meta"><span class="next-time" id="nxK"></span></div></div>
+          </div>
+          <div class="dnum" id="dnum"></div>
+          <a class="btn btn-primary" href="hom-nay.html">Xem lịch khám hôm nay</a>
+        </div>
+        <div class="next-appt empty" id="nextEmpty" hidden>
+          <small class="cap">BỆNH NHÂN TIẾP THEO</small>
+          <div class="next-row"><div class="next-info"><strong>Hôm nay không còn bệnh nhân chờ khám</strong><div class="next-doc">Bạn có thể xem lịch hẹn những ngày tới.</div></div></div>
+          <a class="btn btn-primary" href="lich-kham.html">Xem lịch hẹn</a>
+        </div>
+      </div>
+    </section>
+    <section class="stat-grid" id="stats"></section>
+    <section><div class="section-head"><h2>Lịch hẹn sắp tới</h2><a class="btn btn-soft" href="lich-kham.html">Xem tất cả</a></div><div class="tbl-wrap"><table class="tbl" id="upcoming"></table></div></section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="doctor" data-active="home" data-title="Tổng quan"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const u = Store.me();
+  const me = DOCTORS.find((d) => d.name === u.name) || DOCTORS[0];
+  const mine = () => Store.all().filter((a) => a.doctor === me.name);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  /* giai đoạn của một lượt hẹn: chưa đến ngày / chờ khám / đang khám / hoàn thành */
+  const phase = (a) => { const t = iso(new Date());
+    if (a.status === STATUS.DONE) return { t: 'Hoàn thành', c: 'badge-ok', k: 'done' };
+    if ([STATUS.CANCEL, STATUS.REJECT].includes(a.status)) return { t: a.status, c: 'badge-bad', k: 'cancel' };
+    if (a.status === STATUS.CANCEL_WAIT) return { t: 'Chờ duyệt hủy', c: 'badge-warn', k: 'cw' };
+    if (a.date > t) return { t: 'Chưa đến ngày khám', c: 'badge-blue', k: 'future' };
+    if (a.date < t) return { t: 'Quá ngày, chưa khám', c: 'badge-bad', k: 'late' };
+    return a.startedAt ? { t: 'Đang khám', c: 'badge-ok', k: 'doing' } : { t: 'Chờ khám', c: 'badge-warn', k: 'wait' }; };
+  const actions = (a) => { const k = phase(a).k;
+    if (k === 'done') return `<button type="button" class="btn btn-ghost" data-do="edit" data-id="${a.id}">Sửa kết quả</button>`;
+    if (k === 'wait') return `<button type="button" class="btn btn-primary" data-do="start" data-id="${a.id}">Lượt khám</button>`;
+    if (k === 'doing' || k === 'late') return `<button type="button" class="btn btn-dark" data-do="finish" data-id="${a.id}">Hoàn thành khám</button>`;
+    if (k === 'future') return '<span style="font-size:13px;color:#55638a;align-self:center">Chưa đến ngày khám</span>';
+    return ''; };
+  function bindActions(root, again) { root.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.id, d = b.dataset.do;
+    if (d === 'start') { Store.update(id, { startedAt: Date.now() }); again(); } else openDone(id, again); }); }
+  const now = new Date(), today = iso(now), nowMin = now.getHours() * 60 + now.getMinutes(), all = mine();
+  const short = me.name.split(' ').slice(-1)[0];
+  $('dateTag').textContent = dateVN(today);
+  $('greet').innerHTML = (now.getHours() < 12 ? 'Chào buổi sáng,' : now.getHours() < 18 ? 'Chào buổi chiều,' : 'Chào buổi tối,') + '<br><span>BS. ' + short + '</span>';
+  const tdAll = all.filter((a) => a.date === today && ![STATUS.CANCEL, STATUS.REJECT].includes(a.status)).sort(byTime);
+  const waiting = tdAll.filter((a) => a.status !== STATUS.DONE);
+  $('sub').innerHTML = 'Hôm nay bạn có ' + tdAll.length + ' lịch khám,<br>còn ' + waiting.length + ' bệnh nhân đang chờ.';
+  const nx = waiting.find((a) => a.end > nowMin) || waiting[0];
+  if (nx) { $('nxT').textContent = hhmm(nx.start); $('nxP').textContent = nx.patient; $('nxS').textContent = nx.svcName + ' · ' + (nx.end - nx.start) + ' phút'; $('nxK').textContent = nx.status === STATUS.OK ? 'Đã xác nhận' : nx.status; $('nextEmpty').hidden = true; }
+  else { $('next').hidden = true; $('nextEmpty').hidden = false; }
+  $('dnum').innerHTML = [['Hôm nay', tdAll.length], ['Đã khám', tdAll.length - waiting.length], ['Đang chờ', waiting.length]].map((x) => `<div><b>${x[1]}</b><small>${x[0]}</small></div>`).join('');
+  const live = all.filter((a) => [STATUS.OK, STATUS.PENDING, STATUS.CANCEL_WAIT].includes(a.status));
+  $('stats').innerHTML = [['Lịch khám hôm nay', tdAll.length, 'lượt'], ['Đã khám', tdAll.length - waiting.length, 'trong hôm nay'], ['Đang chờ', waiting.length, 'bệnh nhân chờ khám'],
+    ['Lịch trong tuần', live.filter((a) => a.date >= today && a.date <= shiftISO(today, 6)).length, shortVN(today) + ' - ' + shortVN(shiftISO(today, 6))]].map((s) => `<div class="glass stat"><small>${s[0]}</small><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+  const up = live.filter((a) => a.date > today || (a.date === today && a.end > nowMin)).sort(byTime).slice(0, 6);
+  $('upcoming').innerHTML = '<thead><tr><th>Ngày</th><th>Giờ</th><th>Bệnh nhân</th><th>Dịch vụ</th><th>Trạng thái</th></tr></thead><tbody>' +
+    (up.map((a) => `<tr><td>${dateVN(a.date)}</td><td>${hhmm(a.start)} - ${hhmm(a.end)}</td><td>${a.patient}</td><td>${a.svcName}</td><td><span class="badge ${badgeOf(a.status)}">${a.status}</span></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có lịch sắp tới.</td></tr>') + '</tbody>';
+</script>
+</body>
+</html>

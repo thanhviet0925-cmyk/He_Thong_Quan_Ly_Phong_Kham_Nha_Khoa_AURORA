@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo thống kê - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title no-print"><div><h1>Báo cáo thống kê</h1><p>Tổng quan 4 nhóm báo cáo. Chọn nhóm và kỳ báo cáo để xem chi tiết.</p></div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn btn-ghost" id="xls">Xuất Excel</button><button type="button" class="btn btn-primary" id="prt">In báo cáo</button></div></div>
+    <section class="glass no-print" style="padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between">
+      <div class="tabs" id="groups"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+        <div><label class="f" for="mode">Xem theo</label><select class="input" id="mode"><option value="month">Tháng</option><option value="quarter">Quý</option><option value="year">Năm</option></select></div>
+        <div id="wYear"><label class="f" for="year">Năm</label><select class="input" id="year"></select></div>
+        <div id="wMonth"><label class="f" for="month">Tháng</label><select class="input" id="month"></select></div>
+        <div id="wQuarter" hidden><label class="f" for="quarter">Quý</label><select class="input" id="quarter"><option value="1">Quý 1</option><option value="2">Quý 2</option><option value="3">Quý 3</option><option value="4">Quý 4</option></select></div>
+      </div></section>
+    <div id="head" style="font-weight:700;font-size:18px"></div>
+    <section class="stat-grid" id="tiles"></section>
+    <section class="two-col" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel"><h3 id="cTitle"></h3><div class="cols" id="cols"></div></div>
+      <div class="panel"><h3 id="bTitle"></h3><div class="bars" id="bars"></div></div>
+    </section>
+    <section><div class="section-head"><h2 id="tTitle">Chi tiết</h2></div><div class="tbl-wrap"><table class="tbl" id="tbl"></table></div></section>
+    <p style="font-size:13px;color:#55638a;margin:0">Số liệu được tính từ lịch hẹn thật trong cơ sở dữ liệu. Doanh thu chỉ tính các ca đã hoàn thành và đã thu tiền (theo phí bác sĩ nhập khi hoàn thành).</p>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="report" data-title="Báo cáo thống kê"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  /* ---- số liệu tính từ lịch hẹn THẬT trong cơ sở dữ liệu (Store.all() = bảng appointments) ---- */
+  const TODAY = iso(new Date());
+  const AGE_G = ['Dưới 12', '12 - 17', '18 - 34', '35 - 54', '55 trở lên', 'Chưa cập nhật'];
+  const ageGroup = (n) => n === null ? AGE_G[5] : n < 12 ? AGE_G[0] : n < 18 ? AGE_G[1] : n < 35 ? AGE_G[2] : n < 55 ? AGE_G[3] : AGE_G[4];
+  const AP = []; const seen = {};
+  Store.all().slice().sort((x, y) => x.date.localeCompare(y.date) || x.start - y.start).forEach((a) => {
+    const pid = a.patientId || ('T:' + a.patient), first = !seen[pid]; if (first) seen[pid] = a.date;
+    const inf = Patients.info(a.patient), si = SERVICES.findIndex((v) => v.code === a.svc), di = DOCTORS.findIndex((d) => d.name === a.doctor);
+    if (si < 0 || di < 0) return;
+    AP.push({ date: a.date, doc: di, sv: si, pid, st: a.status === STATUS.DONE ? 'done' : (a.status === STATUS.CANCEL || a.status === STATUS.REJECT) ? 'cancel' : 'open', first,
+      age: ageGroup(inf.age), gender: inf.gender, fee: a.status === STATUS.DONE && a.paid ? (a.fee || 0) : 0 });
+  });
+  const tr = (v) => (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr', num = (v) => v.toLocaleString('vi-VN');
+
+  /* ---- kỳ báo cáo ---- */
+  const st = { group: 'appt' };
+  const cur = new Date();
+  const y0 = AP.length ? Math.min(+AP[0].date.slice(0, 4), cur.getFullYear()) : cur.getFullYear();
+  $('year').innerHTML = Array.from({ length: cur.getFullYear() - y0 + 1 }, (_, i) => `<option>${y0 + i}</option>`).join(''); $('year').value = cur.getFullYear();
+  $('month').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">Tháng ${i + 1}</option>`).join(''); $('month').value = cur.getMonth() + 1;
+  $('quarter').value = Math.floor(cur.getMonth() / 3) + 1;
+  function range() {
+    const m = $('mode').value, y = +$('year').value;
+    if (m === 'month') { const mo = +$('month').value; return { from: iso(new Date(y, mo - 1, 1)), to: iso(new Date(y, mo, 0)), label: 'Tháng ' + mo + '/' + y, prev: [new Date(y, mo - 2, 1), new Date(y, mo - 1, 0)] }; }
+    if (m === 'quarter') { const q = +$('quarter').value; return { from: iso(new Date(y, (q - 1) * 3, 1)), to: iso(new Date(y, q * 3, 0)), label: 'Quý ' + q + '/' + y, prev: [new Date(y, (q - 2) * 3, 1), new Date(y, (q - 1) * 3, 0)] }; }
+    return { from: iso(new Date(y, 0, 1)), to: iso(new Date(y, 11, 31)), label: 'Năm ' + y, prev: [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)] };
+  }
+  const inR = (a, f, t) => a.date >= f && a.date <= t;
+  function bucket(r) {
+    const m = $('mode').value;
+    if (m === 'month') return { keys: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Tuần 5'], of: (a) => Math.min(4, Math.floor((parseInt(a.date.slice(8), 10) - 1) / 7)) };
+    const f = parseInt(r.from.slice(5, 7), 10) - 1, cnt = m === 'quarter' ? 3 : 12;
+    return { keys: Array.from({ length: cnt }, (_, i) => 'T' + (f + i + 1)), of: (a) => parseInt(a.date.slice(5, 7), 10) - 1 - f };
+  }
+  const delta = (c, p) => (!p ? '' : (c >= p ? '+' : '') + ((c - p) / p * 100).toFixed(0) + '% so với kỳ trước');
+
+  /* ---- 4 nhóm báo cáo ---- */
+  const GROUPS = { appt: 'Báo cáo lịch hẹn', pat: 'Báo cáo bệnh nhân', staff: 'Báo cáo nhân sự', rev: 'Báo cáo doanh thu' };
+  function build() {
+    const r = range(), cur = AP.filter((a) => inR(a, r.from, r.to));
+    // kỳ trước, cắt cùng số ngày đã trôi qua nếu kỳ hiện tại chưa kết thúc
+    const elapsed = Math.max(1, Math.round((parseISO(r.to < TODAY ? r.to : TODAY) - parseISO(r.from)) / 864e5) + 1);
+    const pf = iso(r.prev[0]), pt = iso(new Date(r.prev[0].getFullYear(), r.prev[0].getMonth(), r.prev[0].getDate() + elapsed - 1));
+    const prev = AP.filter((a) => inR(a, pf, pt)), B = bucket(r);
+    const done = (l) => l.filter((a) => a.st === 'done'), rev = (l) => l.reduce((s, a) => s + a.fee, 0);
+    const series = (f) => B.keys.map((k, i) => [k, f(cur.filter((a) => B.of(a) === i))]);
+    const byDoc = DOCTORS.map((d, i) => { const l = cur.filter((a) => a.doc === i); return { d, l, done: done(l).length, rev: rev(l), cancel: l.filter((a) => a.st === 'cancel').length }; });
+    const bySvc = SERVICES.map((s, i) => { const l = cur.filter((a) => a.sv === i); return { s, l, done: done(l).length, rev: rev(l), cancel: l.filter((a) => a.st === 'cancel').length }; });
+    const out = { label: r.label };
+    if (st.group === 'appt') {
+      const c = cur.length, d = done(cur).length, x = cur.filter((a) => a.st === 'cancel').length;
+      Object.assign(out, { tiles: [['Tổng lịch hẹn', num(c), delta(c, prev.length)], ['Hoàn thành', num(d), Math.round(d / (c || 1) * 100) + '% tổng lịch'], ['Đã hủy', num(x), delta(x, prev.filter((a) => a.st === 'cancel').length)], ['Tỉ lệ hủy', Math.round(x / (c || 1) * 100) + '%', 'trên tổng lịch hẹn']],
+        cTitle: 'Số lịch hẹn theo ' + ($('mode').value === 'month' ? 'tuần' : 'tháng'), chart: series((l) => l.length), fmt: num,
+        bTitle: 'Lịch hẹn theo dịch vụ (top 6)', bars: bySvc.slice().sort((a, b) => b.l.length - a.l.length).slice(0, 6).map((o) => [o.s.name, o.l.length]), bfmt: num,
+        tTitle: 'Chi tiết theo dịch vụ', head: ['Mã', 'Dịch vụ', 'Tổng lịch', 'Hoàn thành', 'Đã hủy', 'Tỉ lệ hủy'], rows: bySvc.map((o) => [o.s.code, o.s.name, o.l.length, o.done, o.cancel, Math.round(o.cancel / (o.l.length || 1) * 100) + '%']) });
+    } else if (st.group === 'pat') {
+      const nu = cur.filter((a) => a.first).length, uniq = new Set(cur.map((a) => a.pid)).size, ret = uniq - new Set(cur.filter((a) => a.first).map((a) => a.pid)).size;
+      const ages = AGE_G.map((g) => [g, new Set(cur.filter((a) => a.age === g).map((a) => a.pid)).size]);
+      Object.assign(out, { tiles: [['Bệnh nhân đến khám', num(uniq), delta(uniq, new Set(prev.map((a) => a.pid)).size)], ['Bệnh nhân mới', num(nu), Math.round(nu / (uniq || 1) * 100) + '% số bệnh nhân'], ['Bệnh nhân tái khám', num(ret), 'đã khám trước đó'], ['Lượt khám TB / bệnh nhân', (cur.length / (uniq || 1)).toFixed(1).replace('.', ','), 'lượt']],
+        cTitle: 'Bệnh nhân mới theo ' + ($('mode').value === 'month' ? 'tuần' : 'tháng'), chart: series((l) => l.filter((a) => a.first).length), fmt: num,
+        bTitle: 'Bệnh nhân theo nhóm tuổi', bars: ages, bfmt: num,
+        tTitle: 'Chi tiết theo nhóm tuổi và giới tính', head: ['Nhóm tuổi', 'Số bệnh nhân', 'Nam', 'Nữ'], rows: AGE_G.map((g) => { const s = new Set(), m = new Set(); cur.filter((a) => a.age === g).forEach((a) => { s.add(a.pid); if (a.gender === 'Nam') m.add(a.pid); }); return [g, s.size, m.size, s.size - m.size]; }) });
+    } else if (st.group === 'staff') {
+      const tot = done(cur).length, top = byDoc.slice().sort((a, b) => b.done - a.done)[0];
+      Object.assign(out, { tiles: [['Bác sĩ', activeDoctors().length, 'đang hoạt động'], ['Ca đã hoàn thành', num(tot), delta(tot, done(prev).length)], ['TB ca / bác sĩ', (tot / DOCTORS.length).toFixed(1).replace('.', ','), 'ca trong kỳ'], ['Nhiều ca nhất', top ? top.d.name.replace('BS. ', '') : '-', top ? top.done + ' ca' : '']],
+        cTitle: 'Ca hoàn thành theo ' + ($('mode').value === 'month' ? 'tuần' : 'tháng'), chart: series((l) => done(l).length), fmt: num,
+        bTitle: 'Ca hoàn thành theo bác sĩ (top 8)', bars: byDoc.slice().sort((a, b) => b.done - a.done).slice(0, 8).map((o) => [o.d.name, o.done]), bfmt: num,
+        tTitle: 'Chi tiết theo bác sĩ', head: ['Mã', 'Bác sĩ', 'Chuyên môn', 'Tổng lịch', 'Hoàn thành', 'Đã hủy', 'Doanh thu'], rows: byDoc.map((o) => [o.d.id, o.d.name, o.d.major, o.l.length, o.done, o.cancel, money(o.rev)]) });
+    } else {
+      const R = rev(cur), P = rev(prev), top = bySvc.slice().sort((a, b) => b.rev - a.rev)[0];
+      Object.assign(out, { tiles: [['Doanh thu', money(R), delta(R, P)], ['Giá trị TB / lượt khám', money(Math.round(R / (done(cur).length || 1))), 'ca hoàn thành'], ['Dịch vụ doanh thu cao nhất', top ? clip(top.s.name, 24) : '-', top ? tr(top.rev) : ''], ['Số ca tính doanh thu', num(done(cur).length), 'đã hoàn thành']],
+        cTitle: 'Doanh thu (triệu đồng) theo ' + ($('mode').value === 'month' ? 'tuần' : 'tháng'), chart: series((l) => rev(l)), fmt: (v) => (v / 1e6).toFixed(0),
+        bTitle: 'Doanh thu theo dịch vụ (top 6)', bars: bySvc.slice().sort((a, b) => b.rev - a.rev).slice(0, 6).map((o) => [o.s.name, o.rev]), bfmt: tr,
+        tTitle: 'Chi tiết doanh thu theo dịch vụ', head: ['Mã', 'Dịch vụ', 'Ca hoàn thành', 'Phí TB / ca', 'Doanh thu'], rows: bySvc.map((o) => [o.s.code, o.s.name, o.done, money(o.done ? Math.round(o.rev / o.done) : 0), money(o.rev)]) });
+    }
+    return out;
+  }
+  let last = null;
+  function render() {
+    const o = last = build();
+    $('groups').innerHTML = Object.entries(GROUPS).map(([k, v]) => `<button type="button" class="tab ${st.group === k ? 'on' : ''}" data-g="${k}">${v}</button>`).join('');
+    $('groups').querySelectorAll('.tab').forEach((b) => b.onclick = () => { st.group = b.dataset.g; render(); });
+    $('head').textContent = GROUPS[st.group] + ' - ' + o.label;
+    $('tiles').innerHTML = o.tiles.map((t) => `<div class="glass stat"><small>${t[0]}</small><b style="font-size:${String(t[1]).length > 12 ? 22 : 30}px">${t[1]}</b><span>${t[2]}</span></div>`).join('');
+    $('cTitle').textContent = o.cTitle; const mx = Math.max(1, ...o.chart.map((c) => c[1]));
+    $('cols').innerHTML = o.chart.map((c) => `<div class="c"><span>${o.fmt(c[1])}</span><i style="height:${Math.max(2, c[1] / mx * 140)}px"></i><span>${c[0]}</span></div>`).join('');
+    $('bTitle').textContent = o.bTitle; const bm = Math.max(1, ...o.bars.map((b) => b[1]));
+    $('bars').innerHTML = o.bars.map((b) => `<div class="bar-row"><span>${clip(b[0], 24)}</span><div class="track"><div class="fill" style="width:${b[1] / bm * 100}%"></div></div><b>${o.bfmt(b[1])}</b></div>`).join('');
+    $('tTitle').textContent = o.tTitle;
+    $('tbl').innerHTML = '<thead><tr>' + o.head.map((h) => `<th>${h}</th>`).join('') + '</tr></thead><tbody>' + o.rows.map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody>';
+  }
+  function sync() { const m = $('mode').value; $('wMonth').hidden = m !== 'month'; $('wQuarter').hidden = m !== 'quarter'; render(); }
+  ['mode', 'year', 'month', 'quarter'].forEach((id) => $(id).addEventListener('change', sync));
+  $('prt').onclick = () => window.print();
+  $('xls').onclick = () => {   // CSV mở được bằng Excel (có BOM để không lỗi tiếng Việt)
+    const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const csv = '﻿' + [[GROUPS[st.group] + ' - ' + last.label], [], last.head, ...last.rows].map((r) => r.map(esc).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'bao-cao-' + st.group + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+  sync();
+</script>
+</body>
+</html>

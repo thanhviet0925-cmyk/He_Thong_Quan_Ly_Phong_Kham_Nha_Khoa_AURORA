@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thanh toán - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Thanh toán</h1><p>Thanh toán diễn ra tại quầy sau buổi khám: bác sĩ nhập chi phí khi hoàn thành khám, admin thu tiền tại đây. Bệnh nhân xem hóa đơn ở Hồ sơ khám bệnh.</p></div></div>
+    <section class="stat-grid" id="stats"></section>
+    <div class="glass" style="padding:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div class="tabs" id="tabs"></div><input class="input" id="q" type="search" placeholder="Tìm mã, bệnh nhân, bác sĩ..." style="max-width:300px" aria-label="Tìm"></div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
+    <dialog id="dlg"><div class="dlg"><h3>Thu tiền khám</h3><div id="info"></div>
+      <label class="f" for="amt">Số tiền thu (đ)</label><input class="input" id="amt" type="number" min="0" step="1000">
+      <label class="f" for="met">Hình thức</label><select class="input" id="met"><option>Tiền mặt</option><option>Chuyển khoản</option><option>Quẹt thẻ</option></select>
+      <div class="alert err" id="err" hidden></div>
+      <div style="display:flex;gap:10px;margin-top:6px"><button type="button" class="btn btn-primary" id="ok">Xác nhận đã thu</button><button type="button" class="btn btn-soft" id="x">Đóng</button></div></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="pay" data-title="Thanh toán"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let tab = 'due', q = '', cur = null;
+  const done = () => Store.all().filter((a) => a.status === STATUS.DONE && a.fee != null).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  function render() {
+    const all = done(), today = iso(new Date()), due = all.filter((a) => !a.paid), paid = all.filter((a) => a.paid);
+    const sum = (l) => l.reduce((s, a) => s + (a.fee || 0), 0);
+    $('stats').innerHTML = [['Chưa thu', money(sum(due)), due.length + ' hóa đơn'], ['Đã thu hôm nay', money(sum(paid.filter((a) => a.paidAt && iso(new Date(a.paidAt)) === today))), 'trong ngày'], ['Tổng đã thu', money(sum(paid)), paid.length + ' hóa đơn'], ['Tiền mặt / chuyển khoản', paid.filter((a) => a.payMethod === 'Tiền mặt').length + ' / ' + paid.filter((a) => a.payMethod === 'Chuyển khoản').length, 'số lượt']].map((s) => `<div class="glass stat"><small>${s[0]}</small><b style="font-size:24px">${s[1]}</b><span>${s[2]}</span></div>`).join('');
+    const T = [['due', 'Chưa thu (' + due.length + ')'], ['paid', 'Đã thu (' + paid.length + ')'], ['all', 'Tất cả (' + all.length + ')']];
+    $('tabs').innerHTML = T.map(([k, l]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
+    $('tabs').querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { tab = b.dataset.t; render(); });
+    const list = (tab === 'due' ? due : tab === 'paid' ? paid : all).filter((a) => (a.id + a.patient + a.doctor + a.svcName).toLowerCase().includes(q));
+    $('tbl').innerHTML = '<thead><tr><th>Mã</th><th>Ngày khám</th><th>Bệnh nhân</th><th>Dịch vụ</th><th>Bác sĩ</th><th>Chi phí</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + (list.map((a) => `<tr><td><b>${a.id}</b></td><td>${shortVN(a.date)} ${hhmm(a.start)}</td><td>${a.patient}<span class="reason">${a.phone || ''}</span></td><td>${a.svcName}</td><td>${a.doctor}</td><td><b>${money(a.fee)}</b></td><td>${a.paid ? `<span class="badge badge-ok">Đã thanh toán</span><br><small>${a.payMethod} · ${new Date(a.paidAt).toLocaleDateString("vi-VN")}</small>` : '<span class="badge badge-warn">Chưa thanh toán</span>'}</td><td>${a.paid ? '' : `<button type="button" class="btn btn-ok" data-id="${a.id}">Thu tiền</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">Không có hóa đơn.</td></tr>') + '</tbody>';
+    $('tbl').querySelectorAll('[data-id]').forEach((b) => b.onclick = () => open(b.dataset.id));
+  }
+  function open(id) {
+    cur = Store.all().find((a) => a.id === id); if (!cur) return;
+    $('info').innerHTML = `<p style="margin:0 0 10px;color:#55638a">${cur.id} · ${cur.patient} · ${cur.svcName}<br>${cur.doctor} · ${dateVN(cur.date)}</p>`;
+    $('amt').value = cur.fee; $('err').hidden = true; $('dlg').showModal();
+  }
+  $('x').onclick = () => $('dlg').close();
+  $('ok').onclick = () => {
+    const v = parseInt($('amt').value, 10);
+    if (!(v >= 0)) { $('err').textContent = 'Số tiền không hợp lệ.'; $('err').hidden = false; return; }
+    Store.update(cur.id, { fee: v }); Store.pay(cur.id, $('met').value); $('dlg').close(); render();
+  };
+  $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
+  render();
+  if (location.hash.length > 1) open(location.hash.slice(1));
+</script>
+</body>
+</html>

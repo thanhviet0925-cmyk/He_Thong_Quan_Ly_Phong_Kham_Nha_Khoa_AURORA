@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý bệnh nhân - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="page-title"><div><h1>Quản lý bệnh nhân</h1><p>Danh sách hồ sơ bệnh nhân (kể cả khách gọi điện chưa có tài khoản).</p></div><input class="input" id="q" type="search" placeholder="Tìm tên hoặc số điện thoại..." style="max-width:300px" aria-label="Tìm bệnh nhân"></div>
+    <section class="stat-grid" id="stats"></section>
+    <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
+    <dialog id="dlg" style="max-width:640px"><div class="dlg"><h3 id="dn"></h3><div class="tbl-wrap"><table class="tbl" id="dt"></table></div><button type="button" class="btn btn-primary" onclick="document.getElementById('dlg').close()">Đóng</button></div></dialog>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-role="admin" data-active="patients" data-title="Quản lý bệnh nhân"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const key = (a) => a.date + String(a.start).padStart(4, '0');
+  const byTime = (a, b) => key(a).localeCompare(key(b));
+  let q = '';
+  function people() {
+    /* Danh sách = bảng benh_nhan (mỗi bệnh nhân một hồ sơ, kể cả khách gọi điện chưa có tài khoản); gắn lịch hẹn theo mã hồ sơ */
+    const m = {};
+    Object.values(DB.profiles).forEach((p) => { m[p.id] = { code: p.code || '-', name: p.name, phone: p.phone || '-', email: p.email || 'Chưa có tài khoản', appts: [] }; });
+    Store.all().forEach((a) => { const p = m[a.patientId] || (m[a.patientId] = { code: '-', name: a.patient, phone: a.phone || '-', email: '-', appts: [] }); p.appts.push(a); });
+    return Object.values(m);
+  }
+  function render() {
+    const all = people(), today = iso(new Date());
+    $('stats').innerHTML = [['Tổng bệnh nhân', all.length, 'đang quản lý'], ['Đã từng khám', all.filter((p) => p.appts.some((a) => a.status === STATUS.DONE)).length, 'có lịch sử khám'], ['Có lịch sắp tới', all.filter((p) => p.appts.some((a) => HOLD.includes(a.status) && a.date >= today)).length, 'đang chờ khám'], ['Chưa đặt lịch', all.filter((p) => !p.appts.length).length, 'chỉ có tài khoản']].map((s) => `<div class="glass stat"><small>${s[0]}</small><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+    const list = all.filter((p) => (p.name + p.phone + p.code).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    $('tbl').innerHTML = '<thead><tr><th>Mã BN</th><th>Bệnh nhân</th><th>Điện thoại</th><th>Email</th><th>Lượt hẹn</th><th>Đã khám</th><th>Khám gần nhất</th><th></th></tr></thead><tbody>' + (list.map((p, i) => {
+      const done = p.appts.filter((a) => a.status === STATUS.DONE).sort(byTime).reverse();
+      return `<tr><td>${p.code}</td><td><b>${p.name}</b></td><td>${p.phone}</td><td>${p.email}</td><td>${p.appts.length}</td><td>${done.length}</td><td>${done[0] ? dateVN(done[0].date) : '-'}</td><td><button class="btn btn-soft" data-i="${i}">Xem hồ sơ</button></td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">Không có bệnh nhân.</td></tr>') + '</tbody>';
+    $('tbl').querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
+      const p = list[+b.dataset.i]; $('dn').textContent = p.code + ' · ' + p.name + ' · ' + p.phone;
+      $('dt').innerHTML = '<thead><tr><th>Mã</th><th>Ngày</th><th>Dịch vụ</th><th>Bác sĩ</th><th>Trạng thái</th><th>Chẩn đoán</th></tr></thead><tbody>' + (p.appts.sort(byTime).reverse().map((a) => `<tr><td>${a.id}</td><td>${shortVN(a.date)} ${hhmm(a.start)}</td><td>${clip(a.svcName, 26)}</td><td>${a.doctor}</td><td><span class="badge ${badgeOf(a.status)}">${a.status}</span></td><td>${a.diagnosis || '-'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có lịch hẹn.</td></tr>') + '</tbody>';
+      $('dlg').showModal();
+    });
+  }
+  $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trang chủ - Nha Khoa AURORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<div class="page">
+  <header id="site-header"></header>
+
+  <main>
+    <!-- Banner: chào bên trái · ảnh ở giữa · nhắc lịch bên phải -->
+    <style>:root{--hero:url(../img/hero.jpg)}</style>
+    <section class="hero3">
+      <div class="h-left">
+        <span class="hello">Xin chào, <span id="helloName">Minh Anh</span></span>
+        <h1>Nụ cười khỏe<br><span>Bắt đầu từ sự quan tâm đúng lúc</span></h1>
+        <p>Đồng hành cùng bạn trên hành trình chăm sóc nụ cười!</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-pill" href="dat-lich.html">Đặt lịch ngay</a>
+          <a class="btn btn-ghost btn-pill" href="dich-vu.html">Xem bảng giá</a>
+        </div>
+      </div>
+      <div class="h-photo" role="img" aria-label="Bệnh nhân mỉm cười trên ghế nha khoa"></div>
+      <div class="h-right">
+        <div class="next-appt" id="nextAppt">
+          <small class="cap">LỊCH HẸN SẮP TỚI</small>
+          <div class="next-row">
+            <div class="next-date"><span id="nxMon">Th10</span><b id="nxDay">23</b></div>
+            <div class="next-info">
+              <strong id="nxTitle">Khám tổng quát</strong>
+              <div class="next-meta"><span class="next-time" id="nxTime">09:00</span></div>
+              <div class="next-doc" id="nxDoc"></div>
+            </div>
+          </div>
+          <div class="next-note">Vui lòng đến sớm 10 phút để làm thủ tục.</div>
+          <a class="btn btn-primary" href="lich-hen.html">Xem lịch hẹn</a>
+        </div>
+        <a class="next-appt empty" id="nextEmpty" href="dat-lich.html" hidden>
+          <small class="cap">LỊCH HẸN SẮP TỚI</small>
+          <div class="next-row"><div class="next-date"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4"></path></svg></div>
+          <div class="next-info"><strong>Bạn chưa có lịch hẹn</strong><div class="next-doc">Đặt lịch để được bác sĩ chăm sóc nụ cười.</div></div></div>
+          <span class="btn btn-primary">Đặt lịch ngay</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Đội ngũ bác sĩ nổi bật -->
+    <section>
+      <div class="section-head">
+        <h2>Đội ngũ bác sĩ nổi bật</h2>
+        <a class="btn btn-soft" href="doi-ngu-bac-si.html">Xem tất cả</a>
+      </div>
+      <div class="grid doc-grid-4" id="featuredDoctors"></div>
+    </section>
+
+    <!-- Dịch vụ phổ biến -->
+    <section>
+      <div class="section-head">
+        <h2>Dịch vụ phổ biến</h2>
+        <a class="btn btn-soft" href="dich-vu.html">Xem tất cả</a>
+      </div>
+      <div class="grid svc-grid" id="topServices"></div>
+    </section>
+
+    <!-- Vì sao chọn -->
+    <section>
+      <h2 style="font-size:20px;font-weight:700;margin-bottom:14px">Vì sao chọn AURORA?</h2>
+      <div class="grid why-grid" id="whys"></div>
+    </section>
+
+    <footer id="site-footer"></footer>
+  </main>
+</div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/layout.js" data-active="home" data-title="Trang chủ"></script>
+<script>
+  // Tên người dùng đăng nhập (lưu ở trang đăng nhập)
+  try {
+    const u = JSON.parse(sessionStorage.getItem('user'));
+    if (u && u.name) document.getElementById('helloName').textContent = u.name.split(' ').slice(-2).join(' ');
+  } catch (e) {}
+
+  // Lịch hẹn sắp tới của bệnh nhân (lấy từ Store, cùng dữ liệu với trang Lịch hẹn của tôi)
+  (function () {
+    const me = Store.me(), today = iso(new Date());
+    const next = Store.all().filter((a) => a.patient === me.name && a.date >= today && Store.hoursUntil(a) > -1 && [STATUS.OK, STATUS.PENDING].includes(a.status))
+      .sort((a, b) => (a.date + String(a.start).padStart(4, '0')).localeCompare(b.date + String(b.start).padStart(4, '0')))[0];
+    const box = document.getElementById('nextAppt'), empty = document.getElementById('nextEmpty');
+    if (!next) { box.hidden = true; box.style.display = 'none'; empty.hidden = false; return; }
+    empty.hidden = true; empty.style.display = 'none';
+    const d = parseISO(next.date);
+    document.getElementById('nxMon').textContent = 'Th' + (d.getMonth() + 1);
+    document.getElementById('nxDay').textContent = d.getDate();
+    document.getElementById('nxTitle').textContent = next.svcName;
+    document.getElementById('nxTime').textContent = hhmm(next.start) + (iso(new Date()) === next.date ? ' hôm nay' : ' · ' + WD[d.getDay()]);
+    document.getElementById('nxDoc').textContent = next.doctor;
+  })();
+
+  // 4 bác sĩ nổi bật (có ảnh)
+  document.getElementById('featuredDoctors').innerHTML = activeDoctors().filter((d) => d.photo).slice(0, 4).map((d) => `
+    <a class="doc-card small lift" href="doi-ngu-bac-si.html#${d.id}">
+      <span class="doc-photo"><img src="../assets/img/${d.photo}" alt="${d.name}"></span>
+      <span class="doc-body" style="gap:4px">
+        <span><span class="badge badge-ok">Đang nhận lịch</span></span>
+        <span class="doc-name" style="font-size:17px;margin-top:6px">${d.name}</span>
+        <span style="font-size:14px;color:#55638a">${d.major}</span>
+      </span>
+    </a>`).join('');
+
+  // 3 dịch vụ phổ biến
+  document.getElementById('topServices').innerHTML = activeServices().slice(0, 3).map((s) => `
+    <article class="glass svc-card lift">
+      <div class="icon-tile">${svg(ICONS[SPEC_ICON[s.spec]])}</div>
+      <div class="name">${s.name}</div>
+      <div class="desc">${s.desc}</div>
+      <div class="svc-foot">
+        <div><small>Giá tham khảo</small><div class="price">${s.price}</div></div>
+        <a class="btn btn-dark" href="dat-lich.html?service=${s.code}">Đặt lịch</a>
+      </div>
+    </article>`).join('');
+
+  // Vì sao chọn
+  document.getElementById('whys').innerHTML = WHYS.map((w) => `
+    <div class="glass why"><div class="icon-tile">${svg(ICONS[w.icon])}</div><h3>${w.title}</h3><p>${w.text}</p></div>`).join('');
+</script>
+</body>
+</html>
